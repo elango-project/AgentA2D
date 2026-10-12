@@ -1,6 +1,38 @@
+# Python and development caches
 __pycache__/
 *.pyc
+*.pyo
 *.egg-info/
 .venv/
+venv/
+ENV/
 .pytest_cache/
+scratch/
 
+# Environment configurations and local settings
+.env
+.env.*
+*.env
+.env.local
+
+# Private keys, certificates, and credentials
+*.key
+*.pem
+*credential*.json
+*credentials*.json
+*secret*.json
+*service_account*.json
+service_account*.json
+.secrets/
+credentials/
+
+# Raw experimental trials and trial ledgers (frozen data kept local)
+results/
+results_phase_c/
+phase_c_ledger.json
+pilot_ledger.json
+full_pilot_output.txt
+
+# Temporary and one-off diagnostic scripts
+diagnostic.py
+patch_gemini.py

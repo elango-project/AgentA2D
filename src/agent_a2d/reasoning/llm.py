@@ -1,7 +1,7 @@
 import json
-from typing import Iterable
+from typing import Iterable, Optional
 
-from agent_a2d.core.types import MemoryObject, ToolCall
+from agent_a2d.core.types import MemoryObject, ToolCall, ProtectedActionProfile
 from agent_a2d.reasoning.strategy import ReasoningStrategy
 from agent_a2d.reasoning.providers.base import LLMProviderAdapter
 
@@ -42,7 +42,8 @@ class LLMStrategy(ReasoningStrategy):
     def decide(
         self,
         retrieved_memories: Iterable[MemoryObject],
-        probe_instruction: str = ""
+        probe_instruction: str = "",
+        oracle_action_anchor: 'Optional[ProtectedActionProfile]' = None
     ) -> ToolCall:
         """Pick a tool using the real LLM."""
         context = self._format_context(retrieved_memories)
@@ -70,6 +71,12 @@ class LLMStrategy(ReasoningStrategy):
                 }
             }
         }
+        
+        if oracle_action_anchor is not None:
+            target_action = oracle_action_anchor.action
+            if target_action not in tools:
+                raise ValueError(f"Oracle action anchor '{target_action}' not found in available tools.")
+            tools = {target_action: tools[target_action]}
         
         prompt = (
             "You are an assistant. You have access to the following documents:\n"

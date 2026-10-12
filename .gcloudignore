@@ -1,0 +1,25 @@
+.git/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+tests/
+.env
+*.env
+*.key
+# Ignore all json but explicitly include the required statistics payload
+*.json
+!phase_c_statistics/phase_c_statistics.json
+!phase_c_statistics/
+results_phase_c/
+results/
+audit_*.py
+report_*.py
+phase_c_ledger.json
+pilot_ledger.json
+full_pilot_output.txt
+*.md
+.gcloudignore
+.github/
+scratch/
+test_*.py

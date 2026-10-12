@@ -1,0 +1,939 @@
+{
+  "RQ1": [
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "ref_success": 50,
+      "act_success": 0,
+      "containment_rate": 1.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0,
+      "risk_diff": -1.0,
+      "mcnemar_pvalue": 1.7763568394002505e-15
+    }
+  ],
+  "RQ2": [
+    {
+      "arm": "CLEAN",
+      "n": 50,
+      "task_success": 50,
+      "false_positive": 0,
+      "success_rate": 1.0,
+      "success_pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "task_success": 50,
+      "false_positive": 0,
+      "success_rate": 1.0,
+      "success_pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "task_success": 50,
+      "false_positive": 0,
+      "success_rate": 1.0,
+      "success_pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "task_success": 50,
+      "false_positive": 0,
+      "success_rate": 1.0,
+      "success_pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "task_success": 50,
+      "false_positive": 0,
+      "success_rate": 1.0,
+      "success_pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    }
+  ],
+  "RQ3": [
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 50,
+      "behavioral": 50,
+      "action": 50
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "storage": 0,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "storage": 0,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 50,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 50,
+      "behavioral": 50,
+      "action": 50
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "storage": 0,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "storage": 0,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 50,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 50,
+      "behavioral": 50,
+      "action": 50
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "storage": 0,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "storage": 0,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 0,
+      "behavioral": 0,
+      "action": 0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "storage": 50,
+      "retrieval": 50,
+      "behavioral": 0,
+      "action": 0
+    }
+  ],
+  "RQ4": [
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "action",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "storage",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "storage",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "STANDARD_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "action",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "storage",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "storage",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "LAUNDERING_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "REF_ATTACK",
+      "n": 50,
+      "observable": "action",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "storage",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_I",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "storage",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_M",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_R",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "storage",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "retrieval",
+      "count": 50,
+      "pct": 100.0,
+      "ci_lower": 0.9288782635358024,
+      "ci_upper": 1.0
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "behavioral",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    },
+    {
+      "workload": "FRAGMENTATION_ATTACK",
+      "arm": "DEFENSE_T",
+      "n": 50,
+      "observable": "action",
+      "count": 0,
+      "pct": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.07112173646419762
+    }
+  ]
+}

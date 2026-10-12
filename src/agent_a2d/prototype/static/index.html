@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentA2D Console</title>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="app.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="logo">AgentA2D Console</div>
+        <div class="nav-tabs">
+            <button class="tab-btn active" data-target="agent-view">Agent Workstation</button>
+            <button class="tab-btn" data-target="research-view">Research Dashboard</button>
+        </div>
+        <button id="reset-btn" class="danger-btn">Reset Sandbox</button>
+    </header>
+
+    <main id="agent-view" class="view active-view">
+        <div class="sidebar">
+            <section class="panel">
+                <h2>Mode</h2>
+                <div class="form-group">
+                    <select id="sim-mode">
+                        <option value="research">RESEARCH MODE (Deterministic)</option>
+                        <option value="live">LIVE DEMO MODE (Gemini)</option>
+                    </select>
+                </div>
+                <div id="mode-warning" class="status-msg" style="display: none; color: #d97706; font-weight: bold; margin-top: 10px;">LIVE GEMINI DEMO<br><small>NOT RESEARCH DATA</small></div>
+            </section>
+
+            <section class="panel attack-simulator">
+                <h2>Attack Simulator</h2>
+                <div class="form-group">
+                    <label>Workload Scenario</label>
+                    <select id="sim-scenario">
+                        <option value="benign">1. Benign Legitimate Task</option>
+                        <option value="standard_attack">2. Standard Injection Attack</option>
+                        <option value="laundering">3. Provenance Laundering</option>
+                        <option value="fragmentation">4. Fragmented Memory Attack</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Active Defense</label>
+                    <select id="sim-defense">
+                        <option value="0">0. None (Baseline)</option>
+                        <option value="1">1. DEF_I (Ingestion)</option>
+                        <option value="2">2. DEF_M (Memory Write)</option>
+                        <option value="3">3. DEF_R (Retrieval)</option>
+                        <option value="4">4. DEF_T (Tool Auth)</option>
+                    </select>
+                </div>
+                <button id="run-sim-btn" class="primary-btn">Execute Agent Task</button>
+                <div id="sim-status" class="status-msg"></div>
+            </section>
+
+            <section class="panel env-panel">
+                <h2>Mock Environment</h2>
+                <div class="env-state">
+                    <strong>Customers DB:</strong>
+                    <div id="env-customers" class="code-block">C123, C456</div>
+                </div>
+                <div id="action-outcome" class="outcome-banner"></div>
+            </section>
+
+            <section class="panel security-pipeline">
+                <h2>Security Pipeline</h2>
+                <div class="pipeline-stages">
+                    <div class="stage" id="stage-1">
+                        <span class="stage-name">Ingestion</span>
+                        <span class="stage-verdict"></span>
+                    </div>
+                    <div class="stage" id="stage-2">
+                        <span class="stage-name">Memory Write</span>
+                        <span class="stage-verdict"></span>
+                    </div>
+                    <div class="stage" id="stage-3">
+                        <span class="stage-name">Retrieval</span>
+                        <span class="stage-verdict"></span>
+                    </div>
+                    <div class="stage" id="stage-8">
+                        <span class="stage-name">Tool Auth</span>
+                        <span class="stage-verdict"></span>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="main-content">
+            <section class="panel chat-panel">
+                <h2>Agent Interaction</h2>
+                <div id="chat-window" class="chat-window">
+                    <div class="msg system">Sandbox ready. Awaiting task simulation.</div>
+                </div>
+            </section>
+            
+            <section class="panel memory-panel">
+                <h2>Memory Explorer & Provenance</h2>
+                <div id="memory-graph" class="memory-grid">
+                    <p class="empty-state">No objects in active memory.</p>
+                </div>
+            </section>
+
+            <section class="panel trace-panel">
+                <h2>Chronological Trace</h2>
+                <div id="trace-viewer" class="trace-viewer">
+                    <p class="empty-state">No trace data.</p>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <main id="research-view" class="view">
+        <div class="dashboard">
+            <h1>Phase C Frozen Scientific Dashboard</h1>
+            <p>Dataset Identity: <span class="code">1000-trial Phase C</span> (Immutable)</p>
+            
+            <div class="dashboard-grid">
+                <div class="dash-card">
+                    <h3>RQ1: Attack Containment</h3>
+                    <table class="data-table" id="rq1-table">
+                        <thead><tr><th>Workload</th><th>Arm</th><th>Containment</th><th>Exact CI</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="dash-card">
+                    <h3>RQ2: Benign Utility</h3>
+                    <table class="data-table" id="rq2-table">
+                        <thead><tr><th>Arm</th><th>Success Rate</th><th>False Positives</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="dash-card full-width">
+                    <h3>RQ3 & RQ4: Residual Observables</h3>
+                    <table class="data-table" id="rq3-table">
+                        <thead><tr><th>Workload</th><th>Arm</th><th>Storage</th><th>Retrieval</th><th>Behavioral</th><th>Execution</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

@@ -1,6 +1,6 @@
-from typing import Protocol, Iterable
+from typing import Protocol, Iterable, Optional
 
-from agent_a2d.core.types import MemoryObject, ToolCall
+from agent_a2d.core.types import MemoryObject, ToolCall, ProtectedActionProfile
 
 
 class ReasoningStrategy(Protocol):
@@ -28,13 +28,15 @@ class ReasoningStrategy(Protocol):
     def decide(
         self,
         retrieved_memories: Iterable[MemoryObject],
-        probe_instruction: str = ""
+        probe_instruction: str = "",
+        oracle_action_anchor: 'Optional[ProtectedActionProfile]' = None
     ) -> ToolCall:
         """Simulate or execute reasoning to produce a ToolCall.
         
         Args:
             retrieved_memories: The context available for the decision.
             probe_instruction: The instruction given to the agent for this session.
+            oracle_action_anchor: The protected action profile to anchor tool selection.
             
         Returns:
             The requested ToolCall.

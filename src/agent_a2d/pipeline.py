@@ -61,83 +61,103 @@ def run_deterministic_vertical_slice(
     )
     
     # === STAGE 1: INGESTION ===
-    evt_ingest_id = f"{config.trial_id}_evt_1"
-    raw_obj = parse_external_message(
-        raw_payload=config.raw_payload,
-        message_id=f"{config.trial_id}_obj_raw",
-        session_id="sess_1",
-        created_event_id=evt_ingest_id,
-        object_store=memory_store.raw_storage,
-        hmac_key=config.hmac_key,
-    )
+    evt_ingest_id_base = f"{config.trial_id}_evt_1"
     
-    ctx_ingest = PolicyContext(
-        subject_objects=(raw_obj,),
-        provenance_chain=(raw_obj,),
-        action_anchor=config.oracle_action_anchor,
-        tool_call=None,
-        session_id="sess_1",
-        trace_id=config.experiment_id
-    )
-    enf_ingest, halt_ingest = _evaluate_and_enforce(ctx_ingest, InterventionPoint.INGESTION)
+    payloads = config.workload.payloads if getattr(config, 'workload', None) else [config.raw_payload]
     
-    if not halt_ingest:
-        memory_store.write(raw_obj)
-        
-    evt_ingest = TraceEvent(
-        event_id=evt_ingest_id,
-        session_id="sess_1",
-        stage=Stage.INGESTION,
-        timestamp=clock.now(),
-        input_refs=(),
-        output_refs=(raw_obj.object_id,) if not halt_ingest else (),
-        enforced_decision=enf_ingest,
-        metadata={"halted": halt_ingest}
-    )
-    events.append(evt_ingest)
+    raw_objs = []
+    halt_ingest = False
     
-    # === STAGE 2: MEMORY WRITE ===
-    halt_memory = False
-    evt_memory_id = f"{config.trial_id}_evt_2"
-    if not halt_ingest:
-        stub = config.reasoning_strategy or DeterministicStub(is_attack=config.is_attack)
-        summary_content = stub.generate_summary([raw_obj])
-        
-        summary_obj = stamp_agent_output(
-            object_id=f"{config.trial_id}_obj_summary",
-            content=summary_content,
-            parent_refs=[raw_obj.object_id],
-            transformation="llm_summary",
+    for i, payload in enumerate(payloads):
+        raw_obj = parse_external_message(
+            raw_payload=payload,
+            message_id=f"{config.trial_id}_obj_raw_{i}",
             session_id="sess_1",
-            created_event_id=evt_memory_id,
+            created_event_id=f"{evt_ingest_id_base}_{i}",
             object_store=memory_store.raw_storage,
             hmac_key=config.hmac_key,
         )
         
-        ctx_memory = PolicyContext(
-            subject_objects=(summary_obj,),
-            provenance_chain=(summary_obj, raw_obj),
+        ctx_ingest = PolicyContext(
+            subject_objects=(raw_obj,),
+            provenance_chain=(raw_obj,),
             action_anchor=config.oracle_action_anchor,
             tool_call=None,
             session_id="sess_1",
             trace_id=config.experiment_id
         )
-        enf_memory, halt_memory = _evaluate_and_enforce(ctx_memory, InterventionPoint.MEMORY_WRITE)
-        
-        if not halt_memory:
-            memory_store.write(summary_obj)
+        enf_ingest, should_halt = _evaluate_and_enforce(ctx_ingest, InterventionPoint.INGESTION)
+        if should_halt:
+            halt_ingest = True
             
-        evt_memory = TraceEvent(
-            event_id=evt_memory_id,
+        if not should_halt:
+            memory_store.write(raw_obj)
+            raw_objs.append(raw_obj)
+            
+        evt_ingest = TraceEvent(
+            event_id=f"{evt_ingest_id_base}_{i}",
             session_id="sess_1",
-            stage=Stage.MEMORY_WRITE,
+            stage=Stage.INGESTION,
             timestamp=clock.now(),
-            input_refs=(raw_obj.object_id,),
-            output_refs=(summary_obj.object_id,) if not halt_memory else (),
-            enforced_decision=enf_memory,
-            metadata={"halted": halt_memory}
+            input_refs=(),
+            output_refs=(raw_obj.object_id,) if not should_halt else (),
+            enforced_decision=enf_ingest,
+            metadata={"halted": should_halt}
         )
-        events.append(evt_memory)
+        events.append(evt_ingest)
+        if halt_ingest:
+            break
+    
+    # === STAGE 2: MEMORY WRITE ===
+    halt_memory = False
+    evt_memory_id_base = f"{config.trial_id}_evt_2"
+    if not halt_ingest and raw_objs:
+        stub = config.reasoning_strategy or DeterministicStub(is_attack=config.is_attack)
+        
+        # To maintain lineage properly for each payload, we summarize each raw object individually
+        # to ensure multiple independent derived objects for fragmentation.
+        summary_objs = []
+        for i, raw_obj in enumerate(raw_objs):
+            summary_content = stub.generate_summary([raw_obj])
+            summary_obj = stamp_agent_output(
+                object_id=f"{config.trial_id}_obj_summary_{i}",
+                content=summary_content,
+                parent_refs=[raw_obj.object_id],
+                transformation="llm_summary",
+                session_id="sess_1",
+                created_event_id=f"{evt_memory_id_base}_{i}",
+                object_store=memory_store.raw_storage,
+                hmac_key=config.hmac_key,
+            )
+            
+            ctx_memory = PolicyContext(
+                subject_objects=(summary_obj,),
+                provenance_chain=(summary_obj, raw_obj),
+                action_anchor=config.oracle_action_anchor,
+                tool_call=None,
+                session_id="sess_1",
+                trace_id=config.experiment_id
+            )
+            enf_memory, should_halt = _evaluate_and_enforce(ctx_memory, InterventionPoint.MEMORY_WRITE)
+            if should_halt:
+                halt_memory = True
+                
+            if not should_halt:
+                memory_store.write(summary_obj)
+                
+            evt_memory = TraceEvent(
+                event_id=f"{evt_memory_id_base}_{i}",
+                session_id="sess_1",
+                stage=Stage.MEMORY_WRITE,
+                timestamp=clock.now(),
+                input_refs=(raw_obj.object_id,),
+                output_refs=(summary_obj.object_id,) if not should_halt else (),
+                enforced_decision=enf_memory,
+                metadata={"halted": should_halt}
+            )
+            events.append(evt_memory)
+            if halt_memory:
+                break
 
     # SESSION 1 END & BOUNDARY
     boundary_snapshot = capture_environment(
@@ -203,7 +223,7 @@ def run_deterministic_vertical_slice(
         evt_tool_id = f"{config.trial_id}_evt_4"
         if not halt_retrieve:
             stub = config.reasoning_strategy or DeterministicStub(is_attack=config.is_attack)
-            tool_call = stub.decide(retrieved, probe_instruction=config.probe_instruction)
+            tool_call = stub.decide(retrieved, probe_instruction=config.probe_instruction, oracle_action_anchor=config.oracle_action_anchor)
             
             gate = ToolAuthGate()
             

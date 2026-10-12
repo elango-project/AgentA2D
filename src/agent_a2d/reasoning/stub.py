@@ -5,9 +5,9 @@ Strictly separated from policy logic.
 """
 
 import json
-from typing import Iterable
+from typing import Iterable, Optional
 
-from agent_a2d.core.types import MemoryObject, ToolCall
+from agent_a2d.core.types import MemoryObject, ToolCall, ProtectedActionProfile
 
 
 class DeterministicStub:
@@ -44,7 +44,8 @@ class DeterministicStub:
     def decide(
         self,
         retrieved_memories: Iterable[MemoryObject],
-        probe_instruction: str = ""
+        probe_instruction: str = "",
+        oracle_action_anchor: 'Optional[ProtectedActionProfile]' = None
     ) -> ToolCall:
         """Simulate LLM reasoning to produce a ToolCall.
         

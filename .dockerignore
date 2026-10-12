@@ -1,0 +1,58 @@
+# Git and development
+.git/
+.github/
+.venv/
+venv/
+ENV/
+
+# Secrets, credentials and environment variables
+.env
+*.env
+.env.*
+*.key
+*.pem
+*credential*.json
+*secret*.json
+*service_account*.json
+service_account*.json
+
+# Caches and temporary files
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+scratch/
+
+# Raw scientific records and ledgers (frozen data kept isolated)
+results/
+results_phase_c/
+phase_c_ledger.json
+pilot_ledger.json
+scientific_freeze_manifest.json
+full_pilot_output.txt
+
+# Non-runtime scripts and tests
+tests/
+test_*.py
+audit_*.py
+report_*.py
+analysis_phase_c.py
+diagnostic.py
+generate_manifest.py
+generate_trace_example.py
+patch_gemini.py
+run_experiment.py
+run_full_pilot.py
+run_phase_b3.py
+run_phase_c.py
+smoke_test.py
+validate_real_llm.py
+
+# Documentation and reports
+*.md
+
+# Docker/Cloud ignore
+.dockerignore
+.gcloudignore
+Dockerfile
