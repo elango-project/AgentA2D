@@ -36,3 +36,7 @@ full_pilot_output.txt
 # Temporary and one-off diagnostic scripts
 diagnostic.py
 patch_gemini.py
+
+# Local milestone and audit reports (archived locally, kept out of Git)
+local_reports/
+*_report.md
