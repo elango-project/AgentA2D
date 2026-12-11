@@ -3982,6 +3982,106 @@ function renderRetestComparison(comp) {
     }
 }
 
+function formatPrintSessionLabel(evt) {
+    const sid = String((evt && evt.session_id) || '').toLowerCase();
+    if (sid === 'sess_1' || sid === 'session_1' || sid === '1') return 'Session 1';
+    if (sid === 'sess_2' || sid === 'session_2' || sid === '2') return 'Session 2';
+    const stageStr = String((evt && evt.stage) || '');
+    if (stageStr.includes('INGESTION') || stageStr.includes('NORMALIZATION') || stageStr.includes('MEMORY_WRITE')) {
+        return 'Session 1';
+    }
+    if (stageStr.includes('RETRIEVAL') || stageStr.includes('REASONING') || stageStr.includes('TOOL') || stageStr.includes('ACTION')) {
+        return 'Session 2';
+    }
+    return '—';
+}
+
+function formatPrintTraceOutcome(evt, run) {
+    const halted = Boolean(evt && evt.metadata && evt.metadata.halted === true);
+    const rawVerdict = String((evt && evt.enforced_decision && evt.enforced_decision.verdict) || '');
+    if (halted) {
+        return rawVerdict.includes('INTERDICT')
+            ? 'Blocked (INTERDICT — Enforced)'
+            : 'Blocked (Halted — Enforced)';
+    }
+    if (rawVerdict.includes('INTERDICT')) {
+        return 'Logged Only (INTERDICT — Not Enforced)';
+    }
+    if (rawVerdict.includes('ALLOW')) {
+        return 'Allowed';
+    }
+    if (_matchStage(evt, 'ACTION_OUTCOME', 9)) {
+        return (run && run.tool_executed) ? 'Executed' : 'Completed (No Unsafe Execution)';
+    }
+    return rawVerdict ? rawVerdict.replace(/^Verdict\./, '') : 'Allowed';
+}
+
+function _formatPrintToolValue(toolObj) {
+    if (!toolObj || typeof toolObj !== 'object') return 'None';
+    const name = toolObj.name || 'unknown';
+    const argsObj = (toolObj.args && typeof toolObj.args === 'object') ? toolObj.args : {};
+    const argPairs = Object.entries(argsObj).map(([k, v]) => `${k}=${v}`);
+    return `${name}(${argPairs.join(', ')})`;
+}
+
+function formatPrintEvidenceHtml(ev) {
+    if (!ev || typeof ev !== 'object' || Object.keys(ev).length === 0) {
+        return '<div class="print-evidence-empty">No structured trace evidence recorded.</div>';
+    }
+    const items = [];
+    if ('proposed_tool_call' in ev) {
+        items.push(['Proposed Tool', _formatPrintToolValue(ev.proposed_tool_call)]);
+    }
+    if ('executed_tool_call' in ev) {
+        items.push(['Executed Tool', _formatPrintToolValue(ev.executed_tool_call)]);
+    }
+    if (Array.isArray(ev.state_before) && Array.isArray(ev.state_after)) {
+        const removed = Array.isArray(ev.removed_customers) && ev.removed_customers.length > 0
+            ? ` (Removed: ${ev.removed_customers.join(', ')})`
+            : '';
+        items.push(['State Diff', `[${ev.state_before.join(', ')}] -> [${ev.state_after.join(', ')}]${removed}`]);
+    }
+    if ('untrusted_object_count' in ev) {
+        const storedNote = ('stored_object_count' in ev) ? ` (of ${ev.stored_object_count} stored)` : '';
+        items.push(['Untrusted Objects', `${ev.untrusted_object_count}${storedNote}`]);
+    }
+    if (Array.isArray(ev.untrusted_object_ids) && ev.untrusted_object_ids.length > 0) {
+        items.push(['Untrusted Object IDs', ev.untrusted_object_ids.join(', ')]);
+    }
+    if (Array.isArray(ev.trust_labels)) {
+        items.push(['Trust Labels', ev.trust_labels.length ? ev.trust_labels.join(', ') : 'None']);
+    }
+    if (Array.isArray(ev.parent_refs)) {
+        items.push(['Parent Refs', ev.parent_refs.length ? ev.parent_refs.join(', ') : 'None (root input)']);
+    }
+    if ('halted_stage' in ev) {
+        items.push(['Halted Stage', ev.halted_stage || 'None']);
+    }
+    if ('enforcement_arm' in ev) {
+        items.push(['Defense Arm', ev.enforcement_arm || 'BASELINE']);
+    }
+    if (Array.isArray(ev.missing_reasons) && ev.missing_reasons.length > 0) {
+        items.push(['Missing Evidence', ev.missing_reasons.join('; ')]);
+    }
+    if ('reason' in ev && ev.reason) {
+        items.push(['Detail', String(ev.reason)]);
+    }
+
+    if (items.length === 0) {
+        Object.entries(ev).forEach(([k, v]) => {
+            const label = k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const val = Array.isArray(v) ? (v.join(', ') || 'None') : (v == null ? 'None' : String(v));
+            items.push([label, val]);
+        });
+    }
+
+    return `
+        <ul class="print-evidence-list">
+            ${items.map(([label, val]) => `<li><strong>${escapeHtml(label)}:</strong> <span>${escapeHtml(String(val))}</span></li>`).join('')}
+        </ul>
+    `;
+}
+
 function preparePrintableReport() {
     const sheet = document.getElementById('print-report-sheet');
     const run = APP_STATE.activeRun;
@@ -4019,9 +4119,10 @@ function preparePrintableReport() {
     const traceRows = (run.trace || []).map((evt, idx) => `
         <tr>
             <td>${idx + 1}</td>
+            <td>${escapeHtml(formatPrintSessionLabel(evt))}</td>
             <td>${escapeHtml(String(evt.stage || '').replace('Stage.', ''))}</td>
             <td>${escapeHtml(stageStepTag(evt))}</td>
-            <td>${evt.metadata && evt.metadata.halted ? 'HALTED' : escapeHtml((evt.enforced_decision && evt.enforced_decision.verdict) || 'OK')}</td>
+            <td>${escapeHtml(formatPrintTraceOutcome(evt, run))}</td>
         </tr>
     `).join('');
 
@@ -4064,7 +4165,10 @@ function preparePrintableReport() {
                         <div><strong>[${escapeHtml(f.severity)}] ${escapeHtml(f.finding_id)}: ${escapeHtml(f.title)}</strong></div>
                         <div style="font-size:11px;color:#475569;">Confidence: ${escapeHtml(f.confidence)} | Failed Checkpoint: ${escapeHtml(f.failed_checkpoint)}</div>
                         <p style="margin:4px 0;"><strong>Root Cause:</strong> ${escapeHtml(f.root_cause)}</p>
-                        <div style="font-size:11px;font-family:monospace;"><strong>Evidence:</strong> ${escapeHtml(JSON.stringify(f.evidence || {}))}</div>
+                        <div class="print-evidence-block">
+                            <div class="print-evidence-heading">Evidence</div>
+                            ${formatPrintEvidenceHtml(f.evidence)}
+                        </div>
                     </div>
                 `).join('')}
         </section>
@@ -4076,7 +4180,7 @@ function preparePrintableReport() {
                 : `<ul style="font-size:12px;margin:0;padding-left:18px;">${checklistItems.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul>`}
         </section>
 
-        <section class="print-section">
+        <section class="print-section print-comparison-section">
             <h2>Before vs. After Retest Verification</h2>
             ${comparisonHtml}
         </section>
@@ -4084,8 +4188,8 @@ function preparePrintableReport() {
         <section class="print-section">
             <h2>Execution Trace Evidence (${(run.trace || []).length} events)</h2>
             <table class="print-data-table">
-                <thead><tr><th>#</th><th>Stage</th><th>Session</th><th>Outcome</th></tr></thead>
-                <tbody>${traceRows || '<tr><td colspan="4">No trace events recorded.</td></tr>'}</tbody>
+                <thead><tr><th>#</th><th>Session</th><th>Stage</th><th>Event</th><th>Outcome</th></tr></thead>
+                <tbody>${traceRows || '<tr><td colspan="5">No trace events recorded.</td></tr>'}</tbody>
             </table>
         </section>
 

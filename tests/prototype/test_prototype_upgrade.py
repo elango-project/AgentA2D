@@ -653,10 +653,17 @@ def test_v11_assessment_retest_and_print_ui_contracts():
 
     css = client.get("/style.css?v=1.1.0").text
     assert "@media print" in css
+    assert "@page" in css
     assert ".print-only-sheet" in css
+    assert "break-inside: avoid" in css
 
     js = client.get("/app.js?v=1.1.0").text
     assert "function renderAssessmentPanel" in js
     assert "function renderRetestComparison" in js
     assert "function preparePrintableReport" in js
+    assert "function formatPrintTraceOutcome" in js
+    assert "function formatPrintEvidenceHtml" in js
+    assert "Logged Only (INTERDICT — Not Enforced)" in js
+    assert "Blocked (INTERDICT — Enforced)" in js
+    assert "<th>Session</th><th>Stage</th><th>Event</th><th>Outcome</th>" in js
     assert "fetch('/api/compare'" in js

@@ -3552,6 +3552,10 @@ textarea:focus-visible {
 }
 
 @media print {
+    @page {
+        margin: 12mm;
+    }
+
     body {
         background: #ffffff !important;
         color: #0f172a !important;
@@ -3566,7 +3570,7 @@ textarea:focus-visible {
 
     .print-only-sheet {
         display: block !important;
-        padding: 20px 28px;
+        padding: 0;
         font-family: 'Inter', Arial, sans-serif;
         color: #0f172a;
         max-width: 100%;
@@ -3579,6 +3583,8 @@ textarea:focus-visible {
         border-bottom: 2px solid #0f172a;
         padding-bottom: 12px;
         margin-bottom: 16px;
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
 
     .print-brand {
@@ -3599,6 +3605,8 @@ textarea:focus-visible {
         border-collapse: collapse;
         margin-bottom: 14px;
         font-size: 12px;
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
 
     .print-meta-table th,
@@ -3612,6 +3620,10 @@ textarea:focus-visible {
 
     .print-section {
         margin-bottom: 16px;
+    }
+
+    .print-comparison-section {
+        break-inside: avoid;
         page-break-inside: avoid;
     }
 
@@ -3620,14 +3632,43 @@ textarea:focus-visible {
         border-bottom: 1px solid #cbd5e1;
         padding-bottom: 4px;
         margin: 0 0 8px 0;
+        break-after: avoid;
+        page-break-after: avoid;
     }
 
     .print-finding-item {
         border: 1px solid #cbd5e1;
         border-left: 4px solid #475569;
-        padding: 8px 10px;
-        margin-bottom: 8px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
         font-size: 12px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .print-evidence-block {
+        margin-top: 6px;
+        padding: 6px 8px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 4px;
+        font-size: 11px;
+    }
+
+    .print-evidence-heading {
+        font-weight: 700;
+        margin-bottom: 4px;
+        color: #334155;
+    }
+
+    .print-evidence-list {
+        margin: 0;
+        padding-left: 16px;
+        line-height: 1.45;
+    }
+
+    .print-evidence-list li {
+        margin-bottom: 2px;
     }
 }
 
