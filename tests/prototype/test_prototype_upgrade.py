@@ -303,10 +303,11 @@ def test_ui_contracts_and_frozen_assets_untouched():
     assert 'id="anim-btn-slow"' in html
     assert 'assets/logo.png' in html
 
-    # Verify official logo asset SHA-256 unchanged
+    # Verify official logo asset SHA-256 (optimized 256x256 PNG < 50 KB)
     root = Path(__file__).resolve().parents[2]
     logo_bytes = (root / "src" / "agent_a2d" / "prototype" / "static" / "assets" / "logo.png").read_bytes()
-    assert hashlib.sha256(logo_bytes).hexdigest() == "efaaf9bc73f8e1c67be71d84452f5c1d429ea73263e98bfdc4729a895c19229d"
+    assert len(logo_bytes) < 50_000
+    assert hashlib.sha256(logo_bytes).hexdigest() == "3187f2d09c354e815caa9cf471a56b545228f57d6becc6f809549619f4bcdc89"
 
 
 def test_ollama_no_models_and_timeout_distinct_status_codes():
