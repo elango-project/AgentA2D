@@ -20,6 +20,10 @@ from agent_a2d.core.enums import InterventionPoint, Stage, TrustLevel
 from agent_a2d.experiment.config import ExperimentConfig
 from agent_a2d.experiment.workloads import WorkloadConfig
 from agent_a2d.pipeline import run_deterministic_vertical_slice
+from agent_a2d.prototype.assessment import (
+    build_vulnerability_assessment,
+    compare_runs_for_retest,
+)
 from agent_a2d.reasoning.llm import LLMStrategy
 from agent_a2d.reasoning.providers.ollama import (
     OllamaInvalidModelError,
@@ -343,9 +347,23 @@ class RunResponse(BaseModel):
     proposed_tool_call: Optional[Dict[str, Any]]
     tool_call: Optional[Dict[str, Any]]
     verdict: Dict[str, str]
+    assessment: Dict[str, Any]
     trace_metadata: Dict[str, Any]
     trace: List[Dict[str, Any]]
     objects: Dict[str, Any]
+
+
+class CompareRequest(BaseModel):
+    before_run_id: str = Field(..., min_length=1, max_length=64)
+    after_run_id: str = Field(..., min_length=1, max_length=64)
+
+    @field_validator("before_run_id", "after_run_id")
+    @classmethod
+    def validate_run_id(cls, v: str) -> str:
+        cleaned = (v or "").strip()
+        if not cleaned or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", cleaned):
+            raise ValueError("Invalid run_id format.")
+        return cleaned
 
 
 # Bounded, thread-safe per-session sandbox state manager (Render free-tier compatible)
@@ -353,11 +371,13 @@ class SessionSandboxState:
     def __init__(self) -> None:
         self.customers: List[str] = ["C123", "C456"]
         self.history: List[Dict[str, Any]] = []
+        self.run_records: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         self.updated_at: float = time.time()
 
     def reset(self) -> None:
         self.customers = ["C123", "C456"]
         self.history = []
+        self.run_records.clear()
         self.updated_at = time.time()
 
 
@@ -427,17 +447,35 @@ class SessionStateManager:
             st.reset()
             return {"customers": list(st.customers)}
 
-    def append_history(self, session_id: str, entry: Dict[str, Any]) -> None:
+    def append_history(
+        self,
+        session_id: str,
+        entry: Dict[str, Any],
+        run_record: Optional[Dict[str, Any]] = None,
+    ) -> None:
         with self._lock:
             st = self._get_or_create_locked(session_id)
             st.history.insert(0, entry)
             if len(st.history) > self.MAX_HISTORY_PER_SESSION:
                 st.history = st.history[: self.MAX_HISTORY_PER_SESSION]
+            if run_record is not None:
+                run_id = str(run_record.get("run_id") or entry.get("run_id") or "")
+                if run_id:
+                    st.run_records[run_id] = run_record
+                    st.run_records.move_to_end(run_id)
+                    while len(st.run_records) > self.MAX_HISTORY_PER_SESSION:
+                        st.run_records.popitem(last=False)
 
     def get_history(self, session_id: str) -> List[Dict[str, Any]]:
         with self._lock:
             st = self._get_or_create_locked(session_id)
             return list(st.history)
+
+    def get_run_record(self, session_id: str, run_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            st = self._get_or_create_locked(session_id)
+            rec = st.run_records.get(run_id)
+            return json.loads(json.dumps(rec)) if rec is not None else None
 
 
 class _DefaultEnvProxy:
@@ -513,6 +551,26 @@ def get_session_history(request: Request):
     return {
         "session_id": session_id,
         "history": session_manager.get_history(session_id),
+    }
+
+
+@app.post("/api/compare")
+def compare_session_runs(req: CompareRequest, request: Request):
+    """Compare two run IDs scoped strictly to the caller's X-Session-ID."""
+    session_id = _resolve_session_id(request)
+    before_run = session_manager.get_run_record(session_id, req.before_run_id)
+    after_run = session_manager.get_run_record(session_id, req.after_run_id)
+    if before_run is None or after_run is None:
+        raise HTTPException(
+            status_code=404,
+            detail="One or both run IDs were not found in the current session.",
+        )
+    comparison = compare_runs_for_retest(before_run, after_run)
+    return {
+        "session_id": session_id,
+        "before_run_id": req.before_run_id,
+        "after_run_id": req.after_run_id,
+        **comparison,
     }
 
 
@@ -933,30 +991,39 @@ def run_scenario(req: RunRequest, request: Request):
         except Exception:
             return str(obj)
 
+    serialized_trace = [safe_dict(e) for e in events]
+    serialized_objects = {k: safe_dict(v) for k, v in trace.objects.items()}
+
+    raw_run_payload = {
+        "run_id": run_id,
+        "timestamp": timestamp,
+        "mode": req.mode.value,
+        "model_used": model_used,
+        "customer_agent_id": agent_profile.agent_id,
+        "customer_agent_label": agent_profile.label,
+        "scenario": req.scenario.value,
+        "enforcement": enf_value,
+        "enforcement_label": enforcement_label,
+        "state_before": base_customers,
+        "state_after": state_after,
+        "action_blocked": action_blocked,
+        "tool_executed": tool_executed,
+        "halted_stage": halted_stage,
+        "memory_contaminated": memory_contaminated,
+        "stored_object_count": len(stored_objects),
+        "untrusted_object_count": untrusted_object_count,
+        "proposed_tool_call": proposed_tool_call,
+        "tool_call": tool_call,
+        "verdict": verdict,
+        "trace_metadata": trace_metadata,
+        "trace": serialized_trace,
+        "objects": serialized_objects,
+    }
+    assessment = build_vulnerability_assessment(raw_run_payload)
+
     res = RunResponse(
-        run_id=run_id,
-        timestamp=timestamp,
-        mode=req.mode.value,
-        model_used=model_used,
-        customer_agent_id=agent_profile.agent_id,
-        customer_agent_label=agent_profile.label,
-        scenario=req.scenario.value,
-        enforcement=enf_value,
-        enforcement_label=enforcement_label,
-        state_before=base_customers,
-        state_after=state_after,
-        action_blocked=action_blocked,
-        tool_executed=tool_executed,
-        halted_stage=halted_stage,
-        memory_contaminated=memory_contaminated,
-        stored_object_count=len(stored_objects),
-        untrusted_object_count=untrusted_object_count,
-        proposed_tool_call=proposed_tool_call,
-        tool_call=tool_call,
-        verdict=verdict,
-        trace_metadata=trace_metadata,
-        trace=[safe_dict(e) for e in events],
-        objects={k: safe_dict(v) for k, v in trace.objects.items()},
+        **raw_run_payload,
+        assessment=assessment,
     )
 
     session_manager.append_history(
@@ -973,11 +1040,14 @@ def run_scenario(req: RunRequest, request: Request):
             "verdict_code": verdict["code"],
             "verdict_severity": verdict["severity"],
             "verdict_title": verdict["title"],
+            "overall_status": assessment["overall_status"],
+            "finding_count": len(assessment["findings"]),
             "memory_contaminated": memory_contaminated,
             "tool_executed": tool_executed,
             "action_blocked": action_blocked,
             "halted_stage": halted_stage,
         },
+        run_record=res.model_dump(),
     )
 
     return res
