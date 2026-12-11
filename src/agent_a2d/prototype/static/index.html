@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AgentA2D — AI Agent Memory Security &amp; Research Lab</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
-    <link rel="stylesheet" href="style.css?v=1.0.0">
+    <link rel="stylesheet" href="style.css?v=1.1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <script defer src="app.js?v=1.0.0"></script>
+    <script defer src="app.js?v=1.1.0"></script>
 </head>
 <body class="ui-simple">
     <div class="app-layout">
@@ -579,28 +579,17 @@
                                         <p id="simple-timeline-note" class="simple-timeline-note" style="display: none;"></p>
                                     </div>
                                 </section>
-
-                                <!-- 5. Expandable Technical Evidence -->
-                                <details class="content-card explore-tech-details" id="simple-tech-details">
-                                    <summary class="explore-tech-summary">
-                                        <span>Explore technical details</span>
-                                        <span class="explore-tech-hint">Exact IDs, payloads, trust labels &amp; policy verdicts</span>
-                                    </summary>
-                                    <div class="card-body" style="padding-top: 8px;">
-                                        <dl class="tech-details-grid" id="simple-tech-details-body"></dl>
-                                    </div>
-                                </details>
                             </div>
                         </div>
 
-                        <!-- TECHNICAL VIEW RESULT PRESENTATION (Full Pipeline, Tabs & Raw JSON) -->
+                        <!-- TECHNICAL VIEW RESULT PRESENTATION (Verdict Banner & Meta) -->
                         <!-- Technical Verdict Banner -->
                         <div id="action-outcome" class="outcome-banner tech-only" style="display: none;">
                             <div class="outcome-title" id="outcome-title"></div>
                             <div class="outcome-summary" id="outcome-summary"></div>
                         </div>
 
-                        <!-- Run Metadata Strip & Export Actions -->
+                        <!-- Run Metadata Strip -->
                         <div class="content-card run-meta-card tech-only" id="run-meta-card" style="display: none;">
                             <div class="run-meta-strip">
                                 <div class="meta-cell">
@@ -618,10 +607,6 @@
                                 <div class="meta-cell">
                                     <span class="meta-label">Memory Status</span>
                                     <span class="meta-value" id="meta-memory">—</span>
-                                </div>
-                                <div class="meta-export-actions">
-                                    <button type="button" class="btn-export" id="btn-export-json" title="Download Run JSON Report">Export .json</button>
-                                    <button type="button" class="btn-export" id="btn-export-md" title="Download Run Markdown Report">Export .md</button>
                                 </div>
                             </div>
                         </div>
@@ -660,6 +645,93 @@
                                 </div>
                             </div>
                         </div>
+
+                        <!-- v1.1 VULNERABILITY FINDINGS, REMEDIATION & RETEST VERIFICATION (Shared Simple + Technical) -->
+                        <div id="assessment-report-panel" class="assessment-report-panel" style="display: none;">
+                            <section class="content-card assessment-card" id="assessment-findings-card" aria-labelledby="assessment-heading">
+                                <div class="card-header assessment-header">
+                                    <div class="assessment-title-group">
+                                        <div class="assessment-badges-row">
+                                            <span class="asmt-status-pill status-inconclusive" id="asmt-overall-badge">Inconclusive</span>
+                                            <span class="asmt-source-chip" id="asmt-evidence-source">Sandbox Run (Isolated from Phase C)</span>
+                                        </div>
+                                        <h3 class="card-title simple-only" id="assessment-heading">Vulnerability Findings &amp; Fixes</h3>
+                                        <h3 class="card-title tech-only">Deterministic Vulnerability Assessment &amp; Remediation</h3>
+                                    </div>
+                                    <div class="meta-export-actions assessment-export-bar">
+                                        <button type="button" class="btn-export btn-export-primary" id="btn-export-pdf" title="Open printable PDF assessment report">
+                                            Export PDF / Print Report
+                                        </button>
+                                        <button type="button" class="btn-export" id="btn-export-json" title="Download Run JSON Report">Export .json</button>
+                                        <button type="button" class="btn-export" id="btn-export-md" title="Download Run Markdown Report">Export .md</button>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <p class="asmt-summary-line" id="asmt-summary-line"></p>
+
+                                    <div class="asmt-retest-cta-bar" id="asmt-retest-cta-bar" style="display: none;">
+                                        <div class="retest-cta-copy">
+                                            <strong id="asmt-retest-label">Recommended Fix Available</strong>
+                                            <span id="asmt-retest-reason"></span>
+                                        </div>
+                                        <button type="button" class="btn-retest-primary" id="btn-retest-recommended">
+                                            Retest with Recommended Defense
+                                        </button>
+                                    </div>
+
+                                    <div id="asmt-findings-list" class="asmt-findings-list"></div>
+
+                                    <div class="asmt-scope-box" id="asmt-scope-box">
+                                        <strong class="simple-only">Scope &amp; Honest Limits:</strong>
+                                        <strong class="tech-only">Assessment Scope &amp; Limitations:</strong>
+                                        <ul id="asmt-scope-list" class="asmt-scope-list"></ul>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Before vs. After Retest Verification Card -->
+                            <section class="content-card retest-comparison-card" id="retest-comparison-card" style="display: none;" aria-live="polite">
+                                <div class="card-header retest-comp-header">
+                                    <div>
+                                        <h3 class="card-title simple-only">Before vs. After Retest Verification</h3>
+                                        <h3 class="card-title tech-only">Before vs. After Retest Verification &amp; Delta Proof</h3>
+                                        <p class="card-subtitle" id="comp-pair-subtitle"></p>
+                                    </div>
+                                    <span class="retest-verdict-pill verdict-not-comparable" id="comp-verdict-badge">Not Comparable</span>
+                                </div>
+                                <div class="card-body">
+                                    <p class="comp-summary-text" id="comp-summary-text"></p>
+                                    <div class="table-responsive" id="comp-table-wrap">
+                                        <table class="data-table comp-table" id="comp-diff-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Security Metric</th>
+                                                    <th>Before Retest</th>
+                                                    <th>After Retest</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="comp-diff-tbody"></tbody>
+                                        </table>
+                                    </div>
+                                    <div class="comp-findings-diff" id="comp-findings-diff"></div>
+                                    <div class="comp-next-action" id="comp-next-action" style="display: none;">
+                                        <span id="comp-next-text"></span>
+                                        <button type="button" class="btn-retest-secondary" id="btn-comp-next-retest"></button>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <!-- 5. Expandable Technical Evidence (Simple View, placed cleanly after Findings) -->
+                        <details class="content-card explore-tech-details simple-only" id="simple-tech-details" style="display: none;">
+                            <summary class="explore-tech-summary">
+                                <span>Explore technical details</span>
+                                <span class="explore-tech-hint">Exact IDs, payloads, trust labels &amp; policy verdicts</span>
+                            </summary>
+                            <div class="card-body" style="padding-top: 8px;">
+                                <dl class="tech-details-grid" id="simple-tech-details-body"></dl>
+                            </div>
+                        </details>
 
                         <!-- Multi-Tab Execution Inspector -->
                         <div class="content-card tabs-card tech-only">
@@ -828,15 +900,26 @@
                         </section>
 
                         <!-- Tested Agents History (Current Session) -->
-                        <div class="content-card history-card">
+                        <div class="content-card history-card" id="history-card">
                             <div class="card-header">
                                 <div>
                                     <h3 class="card-title simple-only">Your Recent Lab Tests</h3>
                                     <h3 class="card-title tech-only">Tested Agents History (Current Session)</h3>
-                                    <p class="card-subtitle simple-only">Click any earlier run to view its result again.</p>
+                                    <p class="card-subtitle simple-only">Click any earlier run to view its result again, or compare two runs.</p>
                                     <p class="card-subtitle tech-only">Compare single-target agent runs side-by-side within this X-Session-ID; click any row to inspect.</p>
                                 </div>
                                 <span class="badge-chip" id="history-count-badge">0 runs</span>
+                            </div>
+                            <div class="history-compare-bar" id="history-compare-bar" style="display: none;">
+                                <div class="compare-select-group">
+                                    <label for="compare-before-select">Before</label>
+                                    <select id="compare-before-select" class="form-select form-select-sm"></select>
+                                </div>
+                                <div class="compare-select-group">
+                                    <label for="compare-after-select">After</label>
+                                    <select id="compare-after-select" class="form-select form-select-sm"></select>
+                                </div>
+                                <button type="button" class="btn-retest-secondary" id="btn-compare-runs">Compare Runs</button>
                             </div>
                             <div class="card-body" style="padding: 0;">
                                 <div class="table-responsive">
@@ -1113,5 +1196,8 @@
             </div>
         </div>
     </div>
+
+    <!-- Dedicated Print-Ready Security Assessment Sheet (@media print) -->
+    <section id="print-report-sheet" class="print-only-sheet" aria-hidden="true"></section>
 </body>
 </html>

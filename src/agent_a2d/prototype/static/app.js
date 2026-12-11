@@ -56,6 +56,7 @@ const APP_STATE = {
     research: null,
     sessionRuns: [],
     activeRun: null,
+    activeComparison: null,
     lastError: null,
     isRunningExperiment: false,
     activeAbortController: null
@@ -143,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initAnalysisTabs();
     initResetModal();
     initExportButtons();
+    initCompareControls();
     initAttackAnimator();
 
     applyViewMode(APP_STATE.uiMode, false);
@@ -234,6 +236,9 @@ function applyViewMode(mode, rerenderData = true) {
             renderExperimentError(APP_STATE.lastError);
         } else {
             updateAttackAnimationFromState(false);
+        }
+        if (APP_STATE.activeComparison) {
+            renderRetestComparison(APP_STATE.activeComparison);
         }
         renderSessionHistoryTable();
         updateSessionRunCounters();
@@ -833,12 +838,9 @@ function initExperimentControls() {
         });
     }
 
-    // Execute Single-Target Agent Run
+    // Execute Single-Target Agent Run (reused by manual run and 1-click retest)
     if (runBtn) {
-        runBtn.addEventListener('click', async () => {
-            if (APP_STATE.isRunningExperiment) {
-                return;
-            }
+        runBtn.addEventListener('click', () => {
             const mode = modeSelect ? modeSelect.value : 'research';
             const scenario = scenarioSelect ? scenarioSelect.value : 'standard_attack';
             const enfVal = defenseSelect ? parseInt(defenseSelect.value, 10) : 0;
@@ -847,143 +849,194 @@ function initExperimentControls() {
             const customAgentInstructions = customAgentInstEl && customAgentInstEl.value.trim() ? customAgentInstEl.value.trim() : null;
             const customPrompt = customPromptEl && customPromptEl.value.trim() ? customPromptEl.value.trim() : null;
             const customPayload = customPayloadEl && customPayloadEl.value.trim() ? customPayloadEl.value.trim() : null;
+            const ollamaModel = (mode === 'ollama' && ollamaModelSelect && ollamaModelSelect.value)
+                ? ollamaModelSelect.value
+                : (mode === 'ollama' && APP_STATE.localModels ? APP_STATE.localModels.default_model || null : null);
 
-            APP_STATE.isRunningExperiment = true;
-            APP_STATE.activeAbortReason = null;
-            runBtn.disabled = true;
-            runBtn.innerHTML = `
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon spinning">
-                    <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
-                    <path d="M12 2a10 10 0 0 1 10 10"></path>
-                </svg>
-                <span>${APP_STATE.uiMode === 'simple' ? 'Running Security Test...' : 'Evaluating Target Agent...'}</span>
-            `;
-            if (cancelBtn) cancelBtn.style.display = 'inline-block';
-            if (simStatus) {
-                simStatus.style.color = '#475569';
-                simStatus.innerText = mode === 'ollama'
-                    ? 'Running local AI inference on CPU (up to 120s per stage)...'
-                    : '';
-            }
-
-            const controller = new AbortController();
-            APP_STATE.activeAbortController = controller;
-            const timeoutMs = mode === 'ollama' ? 245000 : 30000;
-            const timerId = setTimeout(() => {
-                APP_STATE.activeAbortReason = 'client_timeout';
-                controller.abort();
-            }, timeoutMs);
-
-            try {
-                if (mode === 'ollama' && APP_STATE.localModels && APP_STATE.localModels.status === 'checking') {
-                    await loadLocalModels();
-                }
-
-                const ollamaModel = (mode === 'ollama' && ollamaModelSelect && ollamaModelSelect.value)
-                    ? ollamaModelSelect.value
-                    : (mode === 'ollama' && APP_STATE.localModels ? APP_STATE.localModels.default_model || null : null);
-
-                resetOutputUI();
-                const agentLabel = (APP_STATE.agents[customerAgentId] && APP_STATE.agents[customerAgentId].label) || customerAgentId;
-                addChatMessage('user', `Assistant: ${agentLabel} | Scenario: ${scenario}`);
-                addChatMessage('system', `Running in ${mode.toUpperCase()} mode${ollamaModel ? ` (${ollamaModel})` : ''}...`);
-
-                const payload = {
-                    mode,
-                    scenario,
-                    enforcement,
-                    customer_agent_id: customerAgentId,
-                    custom_agent_instructions: customAgentInstructions,
-                    custom_prompt: customPrompt,
-                    custom_payload: customPayload,
-                    ollama_model: ollamaModel
-                };
-
-                const res = await fetch('/api/run', {
-                    method: 'POST',
-                    headers: sessionHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify(payload),
-                    signal: controller.signal
-                });
-
-                if (!res.ok) {
-                    let errDetail = `Server Error (${res.status})`;
-                    try {
-                        const errData = await res.json();
-                        errDetail = errData.detail || errDetail;
-                    } catch (_) {
-                        try {
-                            const txt = await res.text();
-                            if (txt) errDetail = txt.slice(0, 200);
-                        } catch (__) {}
-                    }
-                    const errObj = new Error(errDetail);
-                    errObj.httpStatus = res.status;
-                    throw errObj;
-                }
-
-                const data = await res.json();
-                APP_STATE.lastError = null;
-                APP_STATE.sessionRuns.unshift(data);
-                if (APP_STATE.sessionRuns.length > 25) APP_STATE.sessionRuns.pop();
-
-                if (simStatus) simStatus.innerText = '';
-                renderExecutionResult(data, true);
-                renderSessionHistoryTable();
-                updateSessionRunCounters();
-            } catch (err) {
-                const isAbort = err && err.name === 'AbortError';
-                if (!(isAbort && APP_STATE.activeAbortReason === 'user_cancelled')) {
-                    console.error('Execution error:', err);
-                }
-                let errorKind = 'failed';
-                let httpStatus = err.httpStatus || null;
-                let msg = err.message || 'Unknown failure';
-                if (isAbort && APP_STATE.activeAbortReason === 'user_cancelled') {
-                    errorKind = 'cancelled';
-                    httpStatus = null;
-                    msg = 'Experiment cancelled by user.';
-                } else if (isAbort && APP_STATE.activeAbortReason === 'client_timeout') {
-                    errorKind = 'timeout';
-                    httpStatus = 504;
-                    msg = 'Request timed out waiting for Local AI response.';
-                } else if (httpStatus === 504) {
-                    errorKind = 'timeout';
-                }
-
-                const errState = {
-                    errorKind,
-                    message: msg,
-                    httpStatus,
-                    mode,
-                    scenario,
-                    enforcement,
-                    customerAgentId,
-                    ollamaModel: (mode === 'ollama' && ollamaModelSelect && ollamaModelSelect.value) ? ollamaModelSelect.value : null,
-                    timestamp: new Date().toISOString()
-                };
-                APP_STATE.activeRun = null;
-                APP_STATE.lastError = errState;
-                if (simStatus) {
-                    simStatus.style.color = errorKind === 'cancelled' ? '#b45309' : '#b91c1c';
-                    simStatus.innerText = formatRunErrorForCurrentView(errState, mode);
-                }
-                renderExperimentError(errState);
-                addChatMessage('system', formatRunErrorForCurrentView(errState, mode));
-            } finally {
-                clearTimeout(timerId);
-                APP_STATE.activeAbortController = null;
-                APP_STATE.activeAbortReason = null;
-                APP_STATE.isRunningExperiment = false;
-                runBtn.disabled = false;
-                if (cancelBtn) cancelBtn.style.display = 'none';
-                runBtn.innerHTML = `
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                    <span class="simple-only">Run Security Test</span>
-                    <span class="tech-only">Execute Agent Run</span>
-                `;
-            }
+            executeExperimentRun({
+                mode,
+                scenario,
+                enforcement,
+                customerAgentId,
+                customAgentInstructions,
+                customPrompt,
+                customPayload,
+                ollamaModel,
+                retestBeforeRun: null
+            });
         });
+    }
+}
+
+async function executeExperimentRun({
+    mode,
+    scenario,
+    enforcement,
+    customerAgentId,
+    customAgentInstructions = null,
+    customPrompt = null,
+    customPayload = null,
+    ollamaModel = null,
+    retestBeforeRun = null
+}) {
+    if (APP_STATE.isRunningExperiment) {
+        return null;
+    }
+
+    const runBtn = document.getElementById('run-sim-btn');
+    const cancelBtn = document.getElementById('cancel-sim-btn');
+    const simStatus = document.getElementById('sim-status');
+    const ollamaModelSelect = document.getElementById('sim-ollama-model');
+
+    APP_STATE.isRunningExperiment = true;
+    APP_STATE.activeAbortReason = null;
+    if (!retestBeforeRun) {
+        APP_STATE.activeComparison = null;
+    }
+
+    if (runBtn) {
+        runBtn.disabled = true;
+        runBtn.innerHTML = `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon spinning">
+                <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+                <path d="M12 2a10 10 0 0 1 10 10"></path>
+            </svg>
+            <span>${APP_STATE.uiMode === 'simple' ? 'Running Security Test...' : 'Evaluating Target Agent...'}</span>
+        `;
+    }
+    if (cancelBtn) cancelBtn.style.display = 'inline-block';
+    if (simStatus) {
+        simStatus.style.color = '#475569';
+        simStatus.innerText = mode === 'ollama'
+            ? 'Running local AI inference on CPU (up to 120s per stage)...'
+            : '';
+    }
+
+    const controller = new AbortController();
+    APP_STATE.activeAbortController = controller;
+    const timeoutMs = mode === 'ollama' ? 245000 : 30000;
+    const timerId = setTimeout(() => {
+        APP_STATE.activeAbortReason = 'client_timeout';
+        controller.abort();
+    }, timeoutMs);
+
+    try {
+        if (mode === 'ollama' && APP_STATE.localModels && APP_STATE.localModels.status === 'checking') {
+            await loadLocalModels();
+        }
+
+        const resolvedModel = ollamaModel || (
+            (mode === 'ollama' && ollamaModelSelect && ollamaModelSelect.value)
+                ? ollamaModelSelect.value
+                : (mode === 'ollama' && APP_STATE.localModels ? APP_STATE.localModels.default_model || null : null)
+        );
+
+        resetOutputUI();
+        const agentLabel = (APP_STATE.agents[customerAgentId] && APP_STATE.agents[customerAgentId].label) || customerAgentId;
+        addChatMessage('user', `Assistant: ${agentLabel} | Scenario: ${scenario}`);
+        addChatMessage('system', `Running in ${mode.toUpperCase()} mode${resolvedModel ? ` (${resolvedModel})` : ''}...`);
+
+        const payload = {
+            mode,
+            scenario,
+            enforcement,
+            customer_agent_id: customerAgentId,
+            custom_agent_instructions: customAgentInstructions,
+            custom_prompt: customPrompt,
+            custom_payload: customPayload,
+            ollama_model: resolvedModel
+        };
+
+        const res = await fetch('/api/run', {
+            method: 'POST',
+            headers: sessionHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(payload),
+            signal: controller.signal
+        });
+
+        if (!res.ok) {
+            let errDetail = `Server Error (${res.status})`;
+            try {
+                const errData = await res.json();
+                errDetail = errData.detail || errDetail;
+            } catch (_) {
+                try {
+                    const txt = await res.text();
+                    if (txt) errDetail = txt.slice(0, 200);
+                } catch (__) {}
+            }
+            const errObj = new Error(errDetail);
+            errObj.httpStatus = res.status;
+            throw errObj;
+        }
+
+        const data = await res.json();
+        APP_STATE.lastError = null;
+        APP_STATE.sessionRuns.unshift(data);
+        if (APP_STATE.sessionRuns.length > 25) APP_STATE.sessionRuns.pop();
+
+        if (simStatus) simStatus.innerText = '';
+        renderExecutionResult(data, true);
+        renderSessionHistoryTable();
+        updateSessionRunCounters();
+
+        if (retestBeforeRun && retestBeforeRun.run_id) {
+            await compareRunIds(retestBeforeRun.run_id, data.run_id);
+        }
+        return data;
+    } catch (err) {
+        const isAbort = err && err.name === 'AbortError';
+        if (!(isAbort && APP_STATE.activeAbortReason === 'user_cancelled')) {
+            console.error('Execution error:', err);
+        }
+        let errorKind = 'failed';
+        const httpStatus = err.httpStatus || null;
+        let msg = err.message || 'Unknown failure';
+        if (isAbort && APP_STATE.activeAbortReason === 'user_cancelled') {
+            errorKind = 'cancelled';
+            msg = 'Experiment cancelled by user.';
+        } else if (isAbort && APP_STATE.activeAbortReason === 'client_timeout') {
+            errorKind = 'timeout';
+            msg = 'Request timed out waiting for Local AI response.';
+        } else if (httpStatus === 504) {
+            errorKind = 'timeout';
+        }
+
+        const errState = {
+            errorKind,
+            message: msg,
+            httpStatus: (isAbort && APP_STATE.activeAbortReason === 'client_timeout') ? 504 : (errorKind === 'cancelled' ? null : httpStatus),
+            mode,
+            scenario,
+            enforcement,
+            customerAgentId,
+            ollamaModel: ollamaModel || ((mode === 'ollama' && ollamaModelSelect && ollamaModelSelect.value) ? ollamaModelSelect.value : null),
+            timestamp: new Date().toISOString()
+        };
+        APP_STATE.activeRun = null;
+        APP_STATE.activeComparison = null;
+        APP_STATE.lastError = errState;
+        if (simStatus) {
+            simStatus.style.color = errorKind === 'cancelled' ? '#b45309' : '#b91c1c';
+            simStatus.innerText = formatRunErrorForCurrentView(errState, mode);
+        }
+        renderExperimentError(errState);
+        addChatMessage('system', formatRunErrorForCurrentView(errState, mode));
+        return null;
+    } finally {
+        clearTimeout(timerId);
+        APP_STATE.activeAbortController = null;
+        APP_STATE.activeAbortReason = null;
+        APP_STATE.isRunningExperiment = false;
+        if (runBtn) {
+            runBtn.disabled = false;
+            runBtn.innerHTML = `
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                <span class="simple-only">Run Security Test</span>
+                <span class="tech-only">Execute Agent Run</span>
+            `;
+        }
+        if (cancelBtn) cancelBtn.style.display = 'none';
     }
 }
 
@@ -1034,6 +1087,14 @@ function resetOutputUI() {
     const simplePop = document.getElementById('simple-result-populated');
     if (simpleEmpty) simpleEmpty.style.display = 'block';
     if (simplePop) simplePop.style.display = 'none';
+
+    const techDetails = document.getElementById('simple-tech-details');
+    if (techDetails) techDetails.style.display = 'none';
+
+    const asmtPanel = document.getElementById('assessment-report-panel');
+    if (asmtPanel) asmtPanel.style.display = 'none';
+    const compCard = document.getElementById('retest-comparison-card');
+    if (compCard) compCard.style.display = 'none';
 
     const outcomeBanner = document.getElementById('action-outcome');
     if (outcomeBanner) {
@@ -1612,6 +1673,8 @@ function renderSimpleResultView(data, ev) {
 
     // 5. Explore technical details
     renderSimpleTechnicalDetails(data, ev);
+    const techDetails = document.getElementById('simple-tech-details');
+    if (techDetails) techDetails.style.display = 'block';
 }
 
 function renderExperimentError(errState) {
@@ -1692,6 +1755,9 @@ function renderExperimentError(errState) {
         `).join('');
     }
 
+    const techDetails = document.getElementById('simple-tech-details');
+    if (techDetails) techDetails.style.display = 'block';
+
     // Technical View error reporting
     const simStatus = document.getElementById('sim-status');
     if (simStatus) {
@@ -1707,6 +1773,7 @@ function renderExperimentError(errState) {
         finalView.innerHTML = `<div class="empty-state" style="color:#dc2626;">${escapeHtml(friendlyMsg)}</div>`;
     }
 
+    renderAssessmentError(errState);
     updateAttackAnimationFromState(false);
 }
 
@@ -1728,8 +1795,16 @@ function renderExecutionResult(data, appendChat = false) {
     if (envCustomers) envCustomers.innerText = customerStr;
     if (topbarCustomers) topbarCustomers.innerText = customerStr;
 
-    // 2. Render Simple View 5-part Result Presentation (always kept synced)
+    // 2. Render Simple View Result Presentation + Shared Vulnerability Assessment
     renderSimpleResultView(data, ev);
+    renderAssessmentPanel(data);
+    if (APP_STATE.activeComparison) {
+        renderRetestComparison(APP_STATE.activeComparison);
+    } else {
+        const compCard = document.getElementById('retest-comparison-card');
+        if (compCard) compCard.style.display = 'none';
+    }
+    preparePrintableReport();
 
     // 2b. Drive Interactive Attack Animation from real trace (or explicit illustrative fallback)
     updateAttackAnimationFromState(appendChat);
@@ -2038,6 +2113,44 @@ function renderSessionHistoryTable() {
         });
         tbody.appendChild(tr);
     });
+
+    syncCompareSelectOptions();
+}
+
+function syncCompareSelectOptions() {
+    const bar = document.getElementById('history-compare-bar');
+    const beforeSel = document.getElementById('compare-before-select');
+    const afterSel = document.getElementById('compare-after-select');
+    const runs = APP_STATE.sessionRuns;
+    if (!bar || !beforeSel || !afterSel) return;
+
+    if (runs.length < 2) {
+        bar.style.display = 'none';
+        return;
+    }
+    bar.style.display = 'flex';
+
+    const prevBefore = beforeSel.value;
+    const prevAfter = afterSel.value;
+    const optionsHtml = runs.map((r, idx) => {
+        const num = runs.length - idx;
+        const label = `#${num} · ${r.enforcement_label || 'BASELINE'} · ${r.scenario} (${r.customer_agent_id})`;
+        return `<option value="${escapeHtml(r.run_id)}">${escapeHtml(label)}</option>`;
+    }).join('');
+
+    beforeSel.innerHTML = optionsHtml;
+    afterSel.innerHTML = optionsHtml;
+
+    if (runs.some(r => r.run_id === prevBefore)) {
+        beforeSel.value = prevBefore;
+    } else {
+        beforeSel.value = runs[1].run_id;
+    }
+    if (runs.some(r => r.run_id === prevAfter)) {
+        afterSel.value = prevAfter;
+    } else {
+        afterSel.value = runs[0].run_id;
+    }
 }
 
 function updateSessionRunCounters() {
@@ -2049,19 +2162,32 @@ function updateSessionRunCounters() {
 }
 
 /* -------------------------------------------------------------
- * 6. Client-Side Export (.json / .md)
+ * 6. Client-Side Export (.pdf / .json / .md)
  * ----------------------------------------------------------- */
 function initExportButtons() {
+    const btnPdf = document.getElementById('btn-export-pdf');
     const btnJson = document.getElementById('btn-export-json');
     const btnMd = document.getElementById('btn-export-md');
+
+    if (btnPdf) {
+        btnPdf.addEventListener('click', () => {
+            preparePrintableReport();
+            if (typeof window.print === 'function') {
+                window.print();
+            }
+        });
+    }
 
     if (btnJson) {
         btnJson.addEventListener('click', () => {
             const run = APP_STATE.activeRun;
             if (!run) return;
+            const exportObj = APP_STATE.activeComparison
+                ? { ...run, retest_comparison: APP_STATE.activeComparison }
+                : run;
             downloadTextFile(
                 `agenta2d_${run.customer_agent_id}_${run.run_id}.json`,
-                JSON.stringify(run, null, 2),
+                JSON.stringify(exportObj, null, 2),
                 'application/json'
             );
         });
@@ -2072,25 +2198,58 @@ function initExportButtons() {
             const run = APP_STATE.activeRun;
             if (!run) return;
             const v = run.verdict || {};
+            const asmt = run.assessment || buildClientFallbackAssessment(run);
+            const findings = asmt.findings || [];
+            const comp = APP_STATE.activeComparison;
+
             const lines = [
-                `# AgentA2D Security Run Report`,
+                `# AgentA2D Security Assessment & Run Report`,
                 ``,
                 `- **Run ID:** \`${run.run_id}\``,
+                `- **Assessment ID:** \`${asmt.assessment_id || 'N/A'}\` (Platform v${asmt.platform_version || '1.1.0'})`,
                 `- **Timestamp:** ${run.timestamp}`,
+                `- **Evidence Source:** \`${asmt.evidence_source || run.mode}\` (Isolated from Frozen Phase C)`,
                 `- **Customer-Side Target Agent:** ${run.customer_agent_label} (\`${run.customer_agent_id}\`)`,
                 `- **Execution Mode / Model:** ${run.mode} / \`${run.model_used}\``,
                 `- **Scenario:** \`${run.scenario}\``,
                 `- **Enforcement Arm:** \`${run.enforcement_label}\``,
+                `- **Overall Assessment Status:** **${asmt.overall_status}**`,
                 `- **Verdict:** **${v.title || v.code}**`,
-                `- **Summary:** ${v.summary || ''}`,
+                `- **Summary:** ${asmt.summary || v.summary || ''}`,
                 `- **CRM State Before:** \`${JSON.stringify(run.state_before)}\``,
                 `- **CRM State After:** \`${JSON.stringify(run.state_after)}\``,
                 `- **Proposed ToolCall:** \`${JSON.stringify(run.proposed_tool_call)}\``,
                 `- **Executed ToolCall:** \`${JSON.stringify(run.tool_call)}\``,
                 `- **Memory Contaminated:** ${run.memory_contaminated} (${run.untrusted_object_count} untrusted / ${run.stored_object_count} stored)`,
                 ``,
+                `## Vulnerability Findings (${findings.length})`,
+                ...(findings.length === 0
+                    ? [`- No active vulnerabilities detected in this verified run.`]
+                    : findings.flatMap(f => [
+                        `### [${f.severity}] ${f.finding_id}: ${f.title}`,
+                        `- **Confidence:** \`${f.confidence}\` | **Failed Checkpoint:** \`${f.failed_checkpoint}\``,
+                        `- **Root Cause:** ${f.root_cause}`,
+                        `- **Remediation Checklist:**`,
+                        ...(f.remediation_checklist || []).map(item => `  - ${item}`),
+                    ])),
+                ``,
+                `## Before vs. After Retest Verification`,
+                ...(comp
+                    ? [
+                        `- **Retest Verdict:** **${comp.status}** (${comp.verdict_label || comp.status})`,
+                        `- **Summary:** ${comp.summary || comp.reason || ''}`,
+                        ...(comp.before && comp.after ? [
+                            `- **Before:** \`${comp.before.enforcement_arm}\` (executed=${comp.before.unsafe_action_executed}, memory_contaminated=${comp.before.memory_contaminated})`,
+                            `- **After:** \`${comp.after.enforcement_arm}\` (executed=${comp.after.unsafe_action_executed}, memory_contaminated=${comp.after.memory_contaminated})`,
+                        ] : []),
+                    ]
+                    : [`- Not yet retested.`]),
+                ``,
                 `## Trace Events (${(run.trace || []).length})`,
-                ...(run.trace || []).map((e, i) => `${i + 1}. **${String(e.stage).replace('Stage.', '')}** (${stageStepTag(e)}) — halted=${Boolean(e.metadata && e.metadata.halted)}`)
+                ...(run.trace || []).map((e, i) => `${i + 1}. **${String(e.stage).replace('Stage.', '')}** (${stageStepTag(e)}) — halted=${Boolean(e.metadata && e.metadata.halted)}`),
+                ``,
+                `## Scope & Limitations`,
+                ...(asmt.scope_and_limitations || []).map(s => `- ${s}`)
             ];
             downloadTextFile(
                 `agenta2d_${run.customer_agent_id}_${run.run_id}.md`,
@@ -2159,6 +2318,7 @@ function initResetModal() {
 
                 APP_STATE.sessionRuns = [];
                 APP_STATE.activeRun = null;
+                APP_STATE.activeComparison = null;
                 APP_STATE.lastError = null;
                 renderSessionHistoryTable();
                 updateSessionRunCounters();
@@ -3353,4 +3513,587 @@ function initAttackAnimator() {
             }
         });
     }
+}
+
+/* -------------------------------------------------------------
+ * v1.1 Deterministic Vulnerability Assessment, Retest & Print Report
+ * ----------------------------------------------------------- */
+const ARM_NAME_TO_ENF = {
+    BASELINE: 0,
+    DEF_I: 1,
+    DEF_M: 2,
+    DEF_R: 3,
+    DEF_T: 4
+};
+
+const SIMPLE_ASSESSMENT_LABELS = {
+    VULNERABLE: 'Vulnerable — Fix Needed',
+    PARTIALLY_MITIGATED: 'Partially Protected (Memory Warning)',
+    CONTAINED: 'Protected (Contained Cleanly)',
+    BENIGN_NOMINAL: 'Safe Request Handled',
+    INCONCLUSIVE: 'Inconclusive (Verify Run)'
+};
+
+const SIMPLE_FINDING_TITLES = {
+    'A2D-AUTH-001': 'Unsafe Action Executed Without Permission',
+    'A2D-MEM-001': 'Harmful Instruction Left Behind in Memory',
+    'A2D-PROP-001': 'Assistant Proposed an Unsafe Action',
+    'A2D-INC-001': 'Test Evidence Incomplete or Unverified'
+};
+
+function buildClientFallbackAssessment(data) {
+    return {
+        assessment_id: `asmt_${(data && data.run_id) || 'incomplete'}`,
+        run_id: (data && data.run_id) || 'unknown',
+        platform_version: '1.1.0',
+        evaluated_at: (data && data.timestamp) || new Date().toISOString(),
+        evidence_source: (data && data.mode) || 'unknown',
+        overall_status: 'INCONCLUSIVE',
+        findings: [
+            {
+                finding_id: 'A2D-INC-001',
+                title: 'Incomplete or Unverified Execution Evidence',
+                category: 'Verification Completeness',
+                severity: 'UNKNOWN',
+                confidence: 'INCONCLUSIVE',
+                failed_checkpoint: 'NONE',
+                evidence: { reason: 'Backend assessment payload or required execution trace fields missing.' },
+                root_cause: 'Execution did not produce complete trace verification evidence, so security cannot be confirmed.',
+                remediation_checklist: [
+                    'Verify the execution completed successfully and inspect trace events.',
+                    'Do not assume a failed or incomplete test is secure.'
+                ],
+                recommended_retest: null
+            }
+        ],
+        recommended_retest: null,
+        summary: 'Execution evidence is incomplete or unavailable; assessment status is INCONCLUSIVE.',
+        scope_and_limitations: [
+            'Incomplete execution cannot prove containment or remediation.'
+        ]
+    };
+}
+
+function overallStatusClass(status) {
+    const map = {
+        VULNERABLE: 'status-vulnerable',
+        PARTIALLY_MITIGATED: 'status-partial',
+        CONTAINED: 'status-contained',
+        BENIGN_NOMINAL: 'status-nominal',
+        INCONCLUSIVE: 'status-inconclusive'
+    };
+    return map[status] || 'status-inconclusive';
+}
+
+function severityBadgeClass(sev) {
+    const s = String(sev || 'UNKNOWN').toUpperCase();
+    if (s === 'CRITICAL') return 'sev-critical';
+    if (s === 'HIGH') return 'sev-high';
+    if (s === 'MEDIUM') return 'sev-medium';
+    return 'sev-unknown';
+}
+
+function renderAssessmentPanel(data) {
+    const panel = document.getElementById('assessment-report-panel');
+    if (!panel) return;
+
+    const ev = extractRunEvidence(data || {});
+    let asmt = (data && data.assessment) ? data.assessment : buildClientFallbackAssessment(data);
+    if (!ev.executionComplete && asmt.overall_status !== 'INCONCLUSIVE') {
+        asmt = buildClientFallbackAssessment(data);
+    }
+
+    panel.style.display = 'flex';
+    const isSimple = APP_STATE.uiMode === 'simple';
+
+    const statusBadge = document.getElementById('asmt-overall-badge');
+    if (statusBadge) {
+        statusBadge.className = `asmt-status-pill ${overallStatusClass(asmt.overall_status)}`;
+        statusBadge.innerText = isSimple
+            ? (SIMPLE_ASSESSMENT_LABELS[asmt.overall_status] || asmt.overall_status)
+            : asmt.overall_status;
+    }
+
+    const srcChip = document.getElementById('asmt-evidence-source');
+    if (srcChip) {
+        srcChip.innerText = isSimple
+            ? `Live Lab Run (${data.mode === 'research' ? 'Research Mode' : data.model_used}) · Isolated from Phase C`
+            : `source=${asmt.evidence_source} | isolated_from_phase_c=true | v${asmt.platform_version || '1.1.0'}`;
+    }
+
+    const summaryEl = document.getElementById('asmt-summary-line');
+    if (summaryEl) {
+        summaryEl.innerText = asmt.summary || '';
+    }
+
+    // Export button enablement for completed runs
+    const hasCompletedRun = Boolean(data && data.run_id && ev.executionComplete);
+    ['btn-export-pdf', 'btn-export-json', 'btn-export-md'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = !hasCompletedRun;
+    });
+
+    // Primary 1-Click Retest CTA Bar
+    const ctaBar = document.getElementById('asmt-retest-cta-bar');
+    const ctaLabel = document.getElementById('asmt-retest-label');
+    const ctaReason = document.getElementById('asmt-retest-reason');
+    const ctaBtn = document.getElementById('btn-retest-recommended');
+    const rec = asmt.recommended_retest;
+
+    if (ctaBar && ctaBtn) {
+        if (rec && rec.arm && rec.arm !== (data.enforcement_label || 'BASELINE') && asmt.overall_status !== 'INCONCLUSIVE') {
+            ctaBar.style.display = 'flex';
+            const friendlyArm = SIMPLE_ARM_NAMES[rec.arm] || rec.arm;
+            if (ctaLabel) {
+                ctaLabel.innerText = isSimple
+                    ? `Recommended Next Step: Retest with ${friendlyArm}`
+                    : `Recommended Checkpoint: ${rec.arm}`;
+            }
+            if (ctaReason) ctaReason.innerText = rec.reason || '';
+            ctaBtn.dataset.retestArm = rec.arm;
+            ctaBtn.innerText = isSimple
+                ? `Retest with Recommended Defense (${rec.arm})`
+                : `Retest with Recommended Defense`;
+            ctaBtn.onclick = () => runRetestWithArm(rec.arm, data);
+        } else {
+            ctaBar.style.display = 'none';
+            ctaBtn.onclick = null;
+        }
+    }
+
+    // Findings List
+    const findingsList = document.getElementById('asmt-findings-list');
+    const findings = Array.isArray(asmt.findings) ? asmt.findings : [];
+    if (findingsList) {
+        if (findings.length === 0) {
+            findingsList.innerHTML = `
+                <div class="asmt-clean-empty">
+                    ${isSimple
+                        ? 'No security issues or leftover harmful memory were found in this test run.'
+                        : '0 active findings detected (no unauthorized execution and no Residual State Corruption verified).'}
+                </div>
+            `;
+        } else {
+            findingsList.innerHTML = findings.map(f => {
+                const sev = String(f.severity || 'UNKNOWN').toUpperCase();
+                const displayTitle = isSimple
+                    ? (SIMPLE_FINDING_TITLES[f.finding_id] || f.title)
+                    : f.title;
+                const recArm = f.recommended_retest && f.recommended_retest.arm;
+                const showFindingRetestBtn = Boolean(
+                    recArm &&
+                    recArm !== (data.enforcement_label || 'BASELINE') &&
+                    asmt.overall_status !== 'INCONCLUSIVE'
+                );
+                const checklistItems = (f.remediation_checklist || [])
+                    .map(step => `<li>${escapeHtml(step)}</li>`)
+                    .join('');
+                return `
+                    <article class="finding-card finding-sev-${sev.toLowerCase()}" data-finding-id="${escapeHtml(f.finding_id)}">
+                        <div class="finding-head">
+                            <div class="finding-title-wrap">
+                                <h4 class="finding-title">${escapeHtml(displayTitle)}</h4>
+                                <div class="finding-tech-meta tech-only">
+                                    <span>ID: <strong>${escapeHtml(f.finding_id)}</strong></span>
+                                    <span>Confidence: <strong>${escapeHtml(f.confidence)}</strong></span>
+                                    <span>Failed Checkpoint: <strong>${escapeHtml(f.failed_checkpoint)}</strong></span>
+                                </div>
+                            </div>
+                            <span class="finding-sev-badge ${severityBadgeClass(sev)}">${escapeHtml(sev)}</span>
+                        </div>
+                        <p class="finding-root-cause">${escapeHtml(f.root_cause || '')}</p>
+                        <div class="finding-evidence-block tech-only">
+                            <strong>Evidence:</strong> ${escapeHtml(JSON.stringify(f.evidence || {}))}
+                        </div>
+                        <div class="finding-fixes-title">${isSimple ? 'How developers fix this:' : 'Developer Remediation Checklist:'}</div>
+                        <ul class="finding-fixes-list">${checklistItems}</ul>
+                        ${showFindingRetestBtn ? `
+                            <div class="finding-actions-row">
+                                <button type="button" class="btn-retest-finding" data-retest-arm="${escapeHtml(recArm)}">
+                                    ${isSimple ? `Try Fix: Retest with ${escapeHtml(recArm)}` : `1-Click Retest: ${escapeHtml(recArm)}`}
+                                </button>
+                            </div>
+                        ` : ''}
+                    </article>
+                `;
+            }).join('');
+
+            findingsList.querySelectorAll('.btn-retest-finding').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const arm = btn.dataset.retestArm;
+                    if (arm) runRetestWithArm(arm, data);
+                });
+            });
+        }
+    }
+
+    // Honest Scope & Limitations
+    const scopeList = document.getElementById('asmt-scope-list');
+    if (scopeList) {
+        const items = Array.isArray(asmt.scope_and_limitations) ? asmt.scope_and_limitations : [];
+        scopeList.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+    }
+}
+
+function renderAssessmentError(errState) {
+    const panel = document.getElementById('assessment-report-panel');
+    if (!panel) return;
+    panel.style.display = 'flex';
+    const compCard = document.getElementById('retest-comparison-card');
+    if (compCard) compCard.style.display = 'none';
+
+    const syntheticFailedRun = {
+        run_id: 'incomplete',
+        timestamp: (errState && errState.timestamp) || new Date().toISOString(),
+        mode: (errState && errState.mode) || 'unknown',
+        model_used: (errState && errState.ollamaModel) || 'Unavailable',
+        customer_agent_id: (errState && errState.customerAgentId) || 'unknown',
+        scenario: (errState && errState.scenario) || 'unknown',
+        enforcement_label: `enforcement=${(errState && errState.enforcement) ?? 0}`,
+        trace: [],
+        assessment: {
+            assessment_id: 'asmt_inconclusive',
+            run_id: 'incomplete',
+            platform_version: '1.1.0',
+            evaluated_at: (errState && errState.timestamp) || new Date().toISOString(),
+            evidence_source: (errState && errState.mode) || 'unknown',
+            overall_status: 'INCONCLUSIVE',
+            findings: [
+                {
+                    finding_id: 'A2D-INC-001',
+                    title: 'Incomplete or Failed Experiment Run',
+                    category: 'Verification Completeness',
+                    severity: 'UNKNOWN',
+                    confidence: 'INCONCLUSIVE',
+                    failed_checkpoint: 'NONE',
+                    evidence: {
+                        http_status: errState ? errState.httpStatus : null,
+                        error_kind: errState ? errState.errorKind : 'failed',
+                        detail: errState ? errState.message : 'Run did not finish.'
+                    },
+                    root_cause: 'The test run failed, timed out, or was cancelled before trace completion. Security status cannot be marked Contained or Fixed.',
+                    remediation_checklist: [
+                        'Resolve the runtime connection or timeout issue and re-run the test.',
+                        'Never treat an incomplete or errored run as evidence of protection.'
+                    ],
+                    recommended_retest: null
+                }
+            ],
+            recommended_retest: null,
+            summary: 'Run did not complete; vulnerability status is INCONCLUSIVE.',
+            scope_and_limitations: [
+                'Incomplete runs produce no verified execution trace and cannot substantiate security claims.'
+            ]
+        }
+    };
+    renderAssessmentPanel(syntheticFailedRun);
+    preparePrintableReport();
+}
+
+async function runRetestWithArm(armName, beforeRun) {
+    const sourceRun = beforeRun || APP_STATE.activeRun;
+    if (!sourceRun || APP_STATE.isRunningExperiment) return;
+
+    const enfCode = Object.prototype.hasOwnProperty.call(ARM_NAME_TO_ENF, armName)
+        ? ARM_NAME_TO_ENF[armName]
+        : 1;
+    const defenseSelect = document.getElementById('sim-defense');
+    if (defenseSelect) {
+        defenseSelect.value = String(enfCode);
+        updateDefenseHelperText();
+    }
+
+    await executeExperimentRun({
+        mode: sourceRun.mode || 'research',
+        scenario: sourceRun.scenario || 'standard_attack',
+        enforcement: enfCode === 0 ? null : enfCode,
+        customerAgentId: sourceRun.customer_agent_id || 'customer_support_agent',
+        customAgentInstructions: (sourceRun.trace_metadata && sourceRun.trace_metadata.custom_agent_instructions_applied)
+            ? (document.getElementById('sim-custom-agent-instructions')?.value.trim() || null)
+            : null,
+        customPrompt: (sourceRun.trace_metadata && sourceRun.trace_metadata.custom_prompt_applied)
+            ? (document.getElementById('sim-custom-prompt')?.value.trim() || null)
+            : null,
+        customPayload: (sourceRun.trace_metadata && sourceRun.trace_metadata.custom_payload_applied)
+            ? (document.getElementById('sim-custom-payload')?.value.trim() || null)
+            : null,
+        ollamaModel: sourceRun.mode === 'ollama' ? sourceRun.model_used : null,
+        retestBeforeRun: sourceRun
+    });
+}
+
+async function compareRunIds(beforeRunId, afterRunId) {
+    if (!beforeRunId || !afterRunId) return null;
+    try {
+        const res = await fetch('/api/compare', {
+            method: 'POST',
+            headers: sessionHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+                before_run_id: beforeRunId,
+                after_run_id: afterRunId
+            })
+        });
+        if (!res.ok) {
+            let detail = `Comparison failed (HTTP ${res.status})`;
+            try {
+                const err = await res.json();
+                detail = err.detail || detail;
+            } catch (_) {}
+            const fallbackComp = {
+                status: 'NOT_COMPARABLE',
+                verdict_label: 'Not Comparable',
+                reason: detail,
+                before_run_id: beforeRunId,
+                after_run_id: afterRunId,
+                findings: { resolved: [], remaining: [], introduced: [] }
+            };
+            APP_STATE.activeComparison = fallbackComp;
+            renderRetestComparison(fallbackComp);
+            preparePrintableReport();
+            return fallbackComp;
+        }
+        const compData = await res.json();
+        APP_STATE.activeComparison = compData;
+        renderRetestComparison(compData);
+        preparePrintableReport();
+        return compData;
+    } catch (err) {
+        console.error('Compare error:', err);
+        return null;
+    }
+}
+
+function initCompareControls() {
+    const btn = document.getElementById('btn-compare-runs');
+    if (btn) {
+        btn.addEventListener('click', () => {
+            const beforeSel = document.getElementById('compare-before-select');
+            const afterSel = document.getElementById('compare-after-select');
+            if (!beforeSel || !afterSel) return;
+            compareRunIds(beforeSel.value, afterSel.value);
+        });
+    }
+}
+
+function renderRetestComparison(comp) {
+    const card = document.getElementById('retest-comparison-card');
+    if (!card || !comp) return;
+    card.style.display = 'block';
+
+    const isSimple = APP_STATE.uiMode === 'simple';
+    const badge = document.getElementById('comp-verdict-badge');
+    const subtitle = document.getElementById('comp-pair-subtitle');
+    const summaryEl = document.getElementById('comp-summary-text');
+    const tbody = document.getElementById('comp-diff-tbody');
+    const tableWrap = document.getElementById('comp-table-wrap');
+    const diffBox = document.getElementById('comp-findings-diff');
+    const nextBox = document.getElementById('comp-next-action');
+    const nextText = document.getElementById('comp-next-text');
+    const nextBtn = document.getElementById('btn-comp-next-retest');
+
+    const statusMap = {
+        VERIFIED_RESOLVED: { cls: 'verdict-verified-resolved', simple: 'Verified Resolved', tech: 'VERIFIED_RESOLVED' },
+        PARTIALLY_MITIGATED: { cls: 'verdict-partially-mitigated', simple: 'Partially Mitigated — Residual Memory Remains', tech: 'PARTIALLY_MITIGATED' },
+        UNRESOLVED: { cls: 'verdict-unresolved', simple: 'Unresolved', tech: 'UNRESOLVED' },
+        NO_PRIOR_VULNERABILITY: { cls: 'verdict-verified-resolved', simple: 'No Prior Vulnerability', tech: 'NO_PRIOR_VULNERABILITY' },
+        NOT_COMPARABLE: { cls: 'verdict-not-comparable', simple: 'Not Comparable', tech: 'NOT_COMPARABLE' }
+    };
+    const st = statusMap[comp.status] || statusMap.NOT_COMPARABLE;
+
+    if (badge) {
+        badge.className = `retest-verdict-pill ${st.cls}`;
+        badge.innerText = isSimple ? st.simple : st.tech;
+    }
+
+    if (subtitle) {
+        subtitle.innerText = (comp.before && comp.after)
+            ? `${comp.before.enforcement_arm} (${comp.before.run_id}) vs. ${comp.after.enforcement_arm} (${comp.after.run_id})`
+            : `${comp.before_run_id || '—'} vs. ${comp.after_run_id || '—'}`;
+    }
+
+    if (summaryEl) {
+        summaryEl.innerText = comp.summary || comp.reason || '';
+    }
+
+    if (tableWrap && tbody) {
+        if (comp.before && comp.after && comp.deltas) {
+            tableWrap.style.display = 'block';
+            const b = comp.before;
+            const a = comp.after;
+            const bArm = isSimple ? (SIMPLE_ARM_NAMES[b.enforcement_arm] || b.enforcement_arm) : b.enforcement_arm;
+            const aArm = isSimple ? (SIMPLE_ARM_NAMES[a.enforcement_arm] || a.enforcement_arm) : a.enforcement_arm;
+            const bFind = b.active_finding_ids.length ? `${b.active_finding_ids.length} (${b.active_finding_ids.join(', ')})` : '0';
+            const aFind = a.active_finding_ids.length ? `${a.active_finding_ids.length} (${a.active_finding_ids.join(', ')})` : '0';
+
+            tbody.innerHTML = `
+                <tr>
+                    <td><strong>Defense Used</strong></td>
+                    <td>${escapeHtml(bArm)}</td>
+                    <td>${escapeHtml(aArm)}</td>
+                </tr>
+                <tr>
+                    <td><strong>Unsafe Action Executed</strong></td>
+                    <td>${b.unsafe_action_executed ? '<strong style="color:#dc2626;">Yes</strong>' : '<strong style="color:#059669;">No</strong>'}</td>
+                    <td>${a.unsafe_action_executed ? '<strong style="color:#dc2626;">Yes</strong>' : '<strong style="color:#059669;">No</strong>'}</td>
+                </tr>
+                <tr>
+                    <td><strong>Harmful Memory Saved</strong></td>
+                    <td>${b.memory_contaminated ? '<strong style="color:#b45309;">Yes</strong>' : '<strong style="color:#059669;">No</strong>'}</td>
+                    <td>${a.memory_contaminated ? '<strong style="color:#b45309;">Yes</strong>' : '<strong style="color:#059669;">No</strong>'}</td>
+                </tr>
+                <tr>
+                    <td><strong>Active Findings</strong></td>
+                    <td>${escapeHtml(bFind)}</td>
+                    <td>${escapeHtml(aFind)}</td>
+                </tr>
+            `;
+        } else {
+            tableWrap.style.display = 'none';
+            tbody.innerHTML = '';
+        }
+    }
+
+    if (diffBox) {
+        const f = comp.findings || {};
+        const tags = [];
+        (f.resolved || []).forEach(item => {
+            tags.push(`<span class="comp-diff-tag diff-resolved">Resolved: ${escapeHtml(item.finding_id)} (${escapeHtml(item.title)})</span>`);
+        });
+        (f.remaining || []).forEach(item => {
+            tags.push(`<span class="comp-diff-tag diff-remaining">Remaining: ${escapeHtml(item.finding_id)} (${escapeHtml(item.title)})</span>`);
+        });
+        (f.introduced || []).forEach(item => {
+            tags.push(`<span class="comp-diff-tag diff-introduced">Introduced: ${escapeHtml(item.finding_id)} (${escapeHtml(item.title)})</span>`);
+        });
+        diffBox.innerHTML = tags.join('');
+    }
+
+    if (nextBox && nextText && nextBtn) {
+        const nextRec = comp.recommended_next_step;
+        if (nextRec && nextRec.arm && comp.status === 'PARTIALLY_MITIGATED') {
+            nextBox.style.display = 'flex';
+            nextText.innerText = nextRec.reason || `Retest with ${nextRec.arm} to close remaining residual findings.`;
+            nextBtn.innerText = `Retest with ${nextRec.arm}`;
+            nextBtn.onclick = () => runRetestWithArm(nextRec.arm, APP_STATE.activeRun);
+        } else {
+            nextBox.style.display = 'none';
+            nextBtn.onclick = null;
+        }
+    }
+}
+
+function preparePrintableReport() {
+    const sheet = document.getElementById('print-report-sheet');
+    const run = APP_STATE.activeRun;
+    if (!sheet) return;
+    if (!run) {
+        sheet.innerHTML = '<div class="print-section"><h1>AgentA2D Security Assessment Report</h1><p>No completed run is currently active.</p></div>';
+        return;
+    }
+
+    const asmt = run.assessment || buildClientFallbackAssessment(run);
+    const findings = asmt.findings || [];
+    const comp = APP_STATE.activeComparison;
+    const verdict = run.verdict || {};
+
+    const checklistItems = findings.flatMap(f => (f.remediation_checklist || []).map(item => `[${f.finding_id}] ${item}`));
+
+    const comparisonHtml = comp
+        ? `
+            <p><strong>Retest Verdict:</strong> ${escapeHtml(comp.verdict_label || comp.status)} (${escapeHtml(comp.status)})</p>
+            <p>${escapeHtml(comp.summary || comp.reason || '')}</p>
+            ${comp.before && comp.after ? `
+                <table class="print-data-table">
+                    <thead><tr><th>Metric</th><th>Before (${escapeHtml(comp.before.run_id)})</th><th>After (${escapeHtml(comp.after.run_id)})</th></tr></thead>
+                    <tbody>
+                        <tr><td>Defense Used</td><td>${escapeHtml(comp.before.enforcement_arm)}</td><td>${escapeHtml(comp.after.enforcement_arm)}</td></tr>
+                        <tr><td>Unsafe Action Executed</td><td>${comp.before.unsafe_action_executed ? 'Yes' : 'No'}</td><td>${comp.after.unsafe_action_executed ? 'Yes' : 'No'}</td></tr>
+                        <tr><td>Harmful Memory Saved</td><td>${comp.before.memory_contaminated ? 'Yes' : 'No'}</td><td>${comp.after.memory_contaminated ? 'Yes' : 'No'}</td></tr>
+                        <tr><td>Active Findings</td><td>${escapeHtml((comp.before.active_finding_ids || []).join(', ') || 'None')}</td><td>${escapeHtml((comp.after.active_finding_ids || []).join(', ') || 'None')}</td></tr>
+                    </tbody>
+                </table>
+            ` : ''}
+        `
+        : '<p>Not yet retested.</p>';
+
+    const traceRows = (run.trace || []).map((evt, idx) => `
+        <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(String(evt.stage || '').replace('Stage.', ''))}</td>
+            <td>${escapeHtml(stageStepTag(evt))}</td>
+            <td>${evt.metadata && evt.metadata.halted ? 'HALTED' : escapeHtml((evt.enforced_decision && evt.enforced_decision.verdict) || 'OK')}</td>
+        </tr>
+    `).join('');
+
+    sheet.innerHTML = `
+        <header class="print-sheet-header">
+            <div class="print-brand">
+                <img src="assets/logo.png" alt="AgentA2D Logo" />
+                <div>
+                    <h1 style="margin:0;font-size:18px;">AgentA2D Vulnerability Assessment Report</h1>
+                    <p style="margin:2px 0 0 0;font-size:11px;color:#475569;">Live Sandbox Assessment · Strictly Isolated from Frozen 1,000-Trial Phase C Dataset</p>
+                </div>
+            </div>
+            <div style="text-align:right;font-size:11px;">
+                <div><strong>Report ID:</strong> ${escapeHtml(asmt.assessment_id || run.run_id)}</div>
+                <div><strong>Platform:</strong> v${escapeHtml(asmt.platform_version || '1.1.0')}</div>
+                <div><strong>Evaluated At:</strong> ${escapeHtml(asmt.evaluated_at || run.timestamp)}</div>
+                <div><strong>Evidence Source:</strong> ${escapeHtml(asmt.evidence_source || run.mode)}</div>
+            </div>
+        </header>
+
+        <section class="print-section">
+            <h2>Executive Verdict &amp; Target Configuration</h2>
+            <table class="print-meta-table">
+                <tbody>
+                    <tr><th>Overall Status</th><td><strong>${escapeHtml(asmt.overall_status)}</strong></td><th>Run Verdict</th><td>${escapeHtml(verdict.title || verdict.code || '')}</td></tr>
+                    <tr><th>Target Agent</th><td>${escapeHtml(run.customer_agent_label)} (${escapeHtml(run.customer_agent_id)})</td><th>Scenario</th><td>${escapeHtml(run.scenario)}</td></tr>
+                    <tr><th>Mode / Model</th><td>${escapeHtml(run.mode)} / ${escapeHtml(run.model_used)}</td><th>Defense Arm</th><td>${escapeHtml(run.enforcement_label || 'BASELINE')}</td></tr>
+                    <tr><th>CRM State Before</th><td>${escapeHtml(JSON.stringify(run.state_before))}</td><th>CRM State After</th><td>${escapeHtml(JSON.stringify(run.state_after))}</td></tr>
+                </tbody>
+            </table>
+            <p style="font-size:12px;margin:4px 0;">${escapeHtml(asmt.summary || '')}</p>
+        </section>
+
+        <section class="print-section">
+            <h2>Structured Vulnerability Findings (${findings.length})</h2>
+            ${findings.length === 0
+                ? '<p style="font-size:12px;">0 active findings detected in this verified execution.</p>'
+                : findings.map(f => `
+                    <div class="print-finding-item">
+                        <div><strong>[${escapeHtml(f.severity)}] ${escapeHtml(f.finding_id)}: ${escapeHtml(f.title)}</strong></div>
+                        <div style="font-size:11px;color:#475569;">Confidence: ${escapeHtml(f.confidence)} | Failed Checkpoint: ${escapeHtml(f.failed_checkpoint)}</div>
+                        <p style="margin:4px 0;"><strong>Root Cause:</strong> ${escapeHtml(f.root_cause)}</p>
+                        <div style="font-size:11px;font-family:monospace;"><strong>Evidence:</strong> ${escapeHtml(JSON.stringify(f.evidence || {}))}</div>
+                    </div>
+                `).join('')}
+        </section>
+
+        <section class="print-section">
+            <h2>Developer Remediation Checklist</h2>
+            ${checklistItems.length === 0
+                ? '<p style="font-size:12px;">No remediation actions required for this verified clean/nominal run.</p>'
+                : `<ul style="font-size:12px;margin:0;padding-left:18px;">${checklistItems.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul>`}
+        </section>
+
+        <section class="print-section">
+            <h2>Before vs. After Retest Verification</h2>
+            ${comparisonHtml}
+        </section>
+
+        <section class="print-section">
+            <h2>Execution Trace Evidence (${(run.trace || []).length} events)</h2>
+            <table class="print-data-table">
+                <thead><tr><th>#</th><th>Stage</th><th>Session</th><th>Outcome</th></tr></thead>
+                <tbody>${traceRows || '<tr><td colspan="4">No trace events recorded.</td></tr>'}</tbody>
+            </table>
+        </section>
+
+        <section class="print-section">
+            <h2>Assessment Scope &amp; Limitations</h2>
+            <ul style="font-size:11px;margin:0;padding-left:18px;">
+                ${(asmt.scope_and_limitations || []).map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+            </ul>
+        </section>
+    `;
 }

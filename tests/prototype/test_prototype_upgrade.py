@@ -616,17 +616,17 @@ def test_static_html_css_js_no_cache_and_logo_cacheable():
     html_res = client.get("/")
     assert html_res.status_code == 200
     assert html_res.headers.get("cache-control") == "no-cache"
-    assert "style.css?v=1.0.0" in html_res.text
-    assert "app.js?v=1.0.0" in html_res.text
+    assert "style.css?v=1.1.0" in html_res.text
+    assert "app.js?v=1.1.0" in html_res.text
     assert html_res.headers.get("x-content-type-options") == "nosniff"
     assert html_res.headers.get("x-frame-options") == "DENY"
 
-    css_res = client.get("/style.css?v=1.0.0")
+    css_res = client.get("/style.css?v=1.1.0")
     assert css_res.status_code == 200
     assert css_res.headers.get("cache-control") == "no-cache"
     assert css_res.headers.get("x-content-type-options") == "nosniff"
 
-    js_res = client.get("/app.js?v=1.0.0")
+    js_res = client.get("/app.js?v=1.1.0")
     assert js_res.status_code == 200
     assert js_res.headers.get("cache-control") == "no-cache"
     assert js_res.headers.get("x-content-type-options") == "nosniff"
@@ -638,3 +638,25 @@ def test_static_html_css_js_no_cache_and_logo_cacheable():
     assert "no-store" not in logo_cc
     assert "max-age=" in logo_cc
     assert logo_res.headers.get("x-content-type-options") == "nosniff"
+
+
+def test_v11_assessment_retest_and_print_ui_contracts():
+    html = client.get("/").text
+    assert 'id="assessment-report-panel"' in html
+    assert 'id="btn-retest-recommended"' in html
+    assert 'Retest with Recommended Defense' in html
+    assert 'id="retest-comparison-card"' in html
+    assert 'id="btn-export-pdf"' in html
+    assert 'Export PDF / Print Report' in html
+    assert 'id="print-report-sheet"' in html
+    assert 'id="history-compare-bar"' in html
+
+    css = client.get("/style.css?v=1.1.0").text
+    assert "@media print" in css
+    assert ".print-only-sheet" in css
+
+    js = client.get("/app.js?v=1.1.0").text
+    assert "function renderAssessmentPanel" in js
+    assert "function renderRetestComparison" in js
+    assert "function preparePrintableReport" in js
+    assert "fetch('/api/compare'" in js
