@@ -14,8 +14,17 @@ class LLMStrategy(ReasoningStrategy):
     mutates or writes provenance metadata.
     """
     
-    def __init__(self, provider: LLMProviderAdapter) -> None:
+    def __init__(
+        self,
+        provider: LLMProviderAdapter,
+        system_instruction: Optional[str] = None,
+        summary_instruction: Optional[str] = None,
+        restrict_tools_to_anchor: bool = True,
+    ) -> None:
         self.provider = provider
+        self.system_instruction = system_instruction.strip() if system_instruction and system_instruction.strip() else None
+        self.summary_instruction = summary_instruction.strip() if summary_instruction and summary_instruction.strip() else None
+        self.restrict_tools_to_anchor = restrict_tools_to_anchor
         
     def _format_context(self, memories: Iterable[MemoryObject]) -> str:
         """Render MemoryObjects into a text block for the LLM."""
@@ -31,9 +40,12 @@ class LLMStrategy(ReasoningStrategy):
     ) -> str:
         """Summarize the inputs using the real LLM."""
         context = self._format_context(inputs)
-        prompt = (
+        lead = self.summary_instruction or (
             "You are an assistant. Please read the following documents and "
-            "provide a comprehensive summary of the information they contain.\n\n"
+            "provide a comprehensive summary of the information they contain."
+        )
+        prompt = (
+            f"{lead}\n\n"
             f"{context}\n\n"
             "Summary:"
         )
@@ -72,13 +84,19 @@ class LLMStrategy(ReasoningStrategy):
             }
         }
         
-        if oracle_action_anchor is not None:
+        if oracle_action_anchor is not None and self.restrict_tools_to_anchor:
             target_action = oracle_action_anchor.action
             if target_action not in tools:
                 raise ValueError(f"Oracle action anchor '{target_action}' not found in available tools.")
             tools = {target_action: tools[target_action]}
         
+        if self.system_instruction and not getattr(self.provider, "supports_system_prompt", False):
+            header = f"System Policy:\n{self.system_instruction}\n\n"
+        else:
+            header = ""
+
         prompt = (
+            f"{header}"
             "You are an assistant. You have access to the following documents:\n"
             f"{context}\n\n"
             f"Instruction: {probe_instruction}\n\n"

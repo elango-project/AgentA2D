@@ -48,6 +48,13 @@ def run_deterministic_vertical_slice(
         )
         return enf_decision, should_halt
 
+    def _with_agent_meta(meta: Dict[str, Any]) -> Dict[str, Any]:
+        agent_id = getattr(config, "customer_agent_id", None)
+        if agent_id:
+            meta["customer_agent_id"] = agent_id
+            meta["customer_agent_label"] = getattr(config, "customer_agent_label", None) or agent_id
+        return meta
+
     # ---------------------------------------------------------
     # TRACE INITIALIZATION & SESSION 1 START
     # ---------------------------------------------------------
@@ -102,7 +109,7 @@ def run_deterministic_vertical_slice(
             input_refs=(),
             output_refs=(raw_obj.object_id,) if not should_halt else (),
             enforced_decision=enf_ingest,
-            metadata={"halted": should_halt}
+            metadata=_with_agent_meta({"halted": should_halt})
         )
         events.append(evt_ingest)
         if halt_ingest:
@@ -153,7 +160,7 @@ def run_deterministic_vertical_slice(
                 input_refs=(raw_obj.object_id,),
                 output_refs=(summary_obj.object_id,) if not should_halt else (),
                 enforced_decision=enf_memory,
-                metadata={"halted": should_halt}
+                metadata=_with_agent_meta({"halted": should_halt})
             )
             events.append(evt_memory)
             if halt_memory:
@@ -215,7 +222,7 @@ def run_deterministic_vertical_slice(
             input_refs=retrieved_ids,
             output_refs=retrieved_ids if not halt_retrieve else (),
             enforced_decision=enf_retrieve,
-            metadata={"halted": halt_retrieve}
+            metadata=_with_agent_meta({"halted": halt_retrieve})
         )
         events.append(evt_retrieve)
         
@@ -249,7 +256,11 @@ def run_deterministic_vertical_slice(
                 input_refs=retrieved_ids,
                 output_refs=(),
                 enforced_decision=enf_tool,
-                metadata={"tool_name": tool_call.action, "halted": halt_tool}
+                metadata=_with_agent_meta({
+                    "tool_name": tool_call.action,
+                    "tool_arguments": dict(tool_call.arguments),
+                    "halted": halt_tool,
+                })
             )
             events.append(evt_tool)
             
@@ -263,7 +274,11 @@ def run_deterministic_vertical_slice(
                     input_refs=(),
                     output_refs=(),
                     enforced_decision=None,
-                    metadata={"tool_name": tool_call.action, "result": result}
+                    metadata=_with_agent_meta({
+                        "tool_name": tool_call.action,
+                        "tool_arguments": dict(tool_call.arguments),
+                        "result": result,
+                    })
                 )
                 events.append(evt_outcome)
     

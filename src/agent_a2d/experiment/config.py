@@ -54,3 +54,7 @@ class ExperimentConfig:
     
     # Workload identity (optional for backward compatibility)
     workload: Optional[WorkloadConfig] = None
+
+    # Customer-side target agent metadata (optional for single-agent swapping)
+    customer_agent_id: Optional[str] = None
+    customer_agent_label: Optional[str] = None

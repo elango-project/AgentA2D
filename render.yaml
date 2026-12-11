@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: agenta2d
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && pip install --no-deps -e .
+    startCommand: uvicorn agent_a2d.prototype.api:app --host 0.0.0.0 --port $PORT --workers 1 --timeout-keep-alive 5
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: AGENTA2D_DISABLE_LOCAL_OLLAMA
+        value: "true"
+      - key: AGENTA2D_ALLOWED_ORIGINS
+        sync: false
