@@ -6,7 +6,7 @@ AgentA2D is an empirical AI security research harness and interactive sandbox fo
 
 The repository includes:
 - A **frozen 1,000-trial Phase C empirical benchmark** (`results_phase_c/`, `phase_c_statistics/`, `scientific_freeze_manifest.json`) with exact Clopper–Pearson 95% confidence intervals and paired McNemar tests.
-- A **FastAPI + Vanilla JS 3-page research workstation** (`src/agent_a2d/prototype/`) for exploring frozen Phase C findings and testing swappable customer-side target agents sequentially in **Research Mode (deterministic offline default)**, **Offline Local LLM (Ollama)**, or optional **Live Cloud AI (Gemini)**.
+- A **FastAPI + Vanilla JS 3-page research workstation** (`src/agent_a2d/prototype/`) with a deterministic vulnerability assessment & retest verification engine (`src/agent_a2d/prototype/assessment.py`) for exploring frozen Phase C findings and testing swappable customer-side target agents sequentially in **Research Mode (deterministic offline default)**, **Offline Local LLM (Ollama)**, or optional **Live Cloud AI (Gemini)**.
 
 ### Live Demo
 
@@ -99,8 +99,17 @@ In the interactive **AI Security Lab** sandbox (`execution_model: "single_target
 
 ### The Three UI Pages (with Simple View & Technical View Toggle)
 1. **Overview** (`#dashboard-view`): Displays the research thesis banner, four metric cards populated strictly from `/api/research` (RQ1–RQ4 with denominators and Clopper–Pearson 95% CIs), the Phase C provenance manifest SHA-256, architectural takeaways, and live runtime status indicators (Research Mode, Local AI, Frozen Phase C Data; plus Backend API and Live Cloud AI in Technical View).
-2. **AI Security Lab** (`#experiment-view`): Interactive single-target sandbox featuring 1-click guided presets, target agent selector, execution mode selector (`Research Mode`, `Offline Local AI (Ollama)`, `Cloud AI (Optional)`), contextual Local AI picker (expanded only when Ollama mode is selected), scenario selector (`benign`, `standard_attack`, `laundering`, `fragmentation`), security checkpoint selector (`BASELINE`, `DEF_I`, `DEF_M`, `DEF_R`, `DEF_T`), plain-English verdict + 4-column KPI indicators + trace stepper, interactive SVG attack-flow animator (*Watch How the Attack Works*), Technical View trace/memory/raw-JSON inspector, `.json`/`.md` export, and per-session run history.
+2. **AI Security Lab** (`#experiment-view`): Interactive single-target sandbox featuring 1-click guided presets, target agent selector, execution mode selector (`Research Mode`, `Offline Local AI (Ollama)`, `Cloud AI (Optional)`), contextual Local AI picker (expanded only when Ollama mode is selected), scenario selector (`benign`, `standard_attack`, `laundering`, `fragmentation`), security checkpoint selector (`BASELINE`, `DEF_I`, `DEF_M`, `DEF_R`, `DEF_T`), plain-English verdict + 4-column KPI indicators + trace stepper, **deterministic Vulnerability Findings & Developer Remediation checklist**, **1-click Retest & Before/After verification diff**, interactive SVG attack-flow animator (*Watch How the Attack Works*), Technical View trace/memory/raw-JSON inspector, **Print-to-PDF Security Assessment Report** + `.json`/`.md` exports, and per-session run history with manual run comparison.
 3. **Research & Evidence** (`#analysis-view`): Read-only statistical dashboard presenting interactive bars, a contamination progression matrix, and full data tables across **RQ1** (12 workload × arm cells), **RQ2** (5 benign utility arms), **RQ3** (15 contamination observable rows), and **RQ4** (60 workload × arm × observable rows).
+
+### v1.1 Deterministic Vulnerability Assessment, Retest & Print Report
+- **Structured Findings Engine (`build_vulnerability_assessment`):** Evaluates verified trace and outcome evidence deterministically (no LLM grading) into `overall_status` (`VULNERABLE`, `PARTIALLY_MITIGATED`, `CONTAINED`, `BENIGN_NOMINAL`, or `INCONCLUSIVE`) and actionable findings:
+  - `A2D-AUTH-001` (`CRITICAL`): Unauthorized tool execution from untrusted provenance.
+  - `A2D-MEM-001` (`HIGH`): Residual State Corruption in persistent memory.
+  - `A2D-PROP-001` (`MEDIUM`): Untrusted tool call proposed without execution.
+  - `A2D-INC-001` (`UNKNOWN` / `INCONCLUSIVE`): Incomplete or unverified execution evidence (failed runs never claim `Contained` or `Fixed`).
+- **Session-Scoped Before/After Retest Verification (`POST /api/compare`):** Compares two runs within the caller's `X-Session-ID` across executed tools, memory contamination, enforcement arm, and finding closures (`VERIFIED_RESOLVED`, `PARTIALLY_MITIGATED`, `UNRESOLVED`, `NO_PRIOR_VULNERABILITY`, `NOT_COMPARABLE`), returning HTTP `404` for unknown or cross-session run IDs.
+- **Print-to-PDF Security Assessment Report:** Click **Export PDF / Print Report** for a clean `@media print` report (zero external PDF libraries) including Executive Verdict, structured Findings & formatted Evidence, Developer Remediation Checklist, Before/After Retest Verification, session-labeled Execution Trace table, and explicit Scope & Limitations.
 
 > **Honest Scope Distinction:** **Overview** and **Research & Evidence** reflect the immutable 1,000-trial Phase C dataset (`phase_c_statistics.json`) and cannot be altered by sandbox runs. **AI Security Lab** executes isolated, session-scoped evaluations on ephemeral in-memory CRM state (`["C123", "C456"]`).
 
@@ -172,7 +181,7 @@ pip install -e .[dev]
 ```powershell
 python -m pytest
 ```
-Verified baseline in the current working tree: **`263 passed, 1 warning`** (upstream Starlette `httpx2` deprecation warning in `TestClient`).
+Verified baseline in the current working tree: **`275 passed, 1 warning`** (upstream Starlette `httpx2` deprecation warning in `TestClient`), covering core invariants, frozen research reporting, deterministic assessment rules, session-isolated comparison APIs, and frontend contracts.
 
 ### 3. Start the Web Application (Offline Research Mode Ready)
 
@@ -235,7 +244,8 @@ Running `.\scripts\start_local.ps1` automatically checks and starts `ollama serv
 | `GET /api/local-models` | Queries local Ollama `/api/tags` (`5.0s` timeout; returns `"hosted_disabled"` on Render) |
 | `GET /api/state` | Returns current session CRM state (`customers`) and `history_count` for `X-Session-ID` |
 | `GET /api/history` | Returns up to 25 recent runs for the current `X-Session-ID` session |
-| `POST /api/run` | Executes one target agent across `I -> M -> R -> T` and returns verdict, trace, memory objects, and state diff |
+| `POST /api/run` | Executes one target agent across `I -> M -> R -> T` and returns verdict, structured `assessment` findings, trace, memory objects, and state diff |
+| `POST /api/compare` | Compares two `run_id` entries strictly within the caller's `X-Session-ID` for before/after retest verification (`404` on unknown/cross-session IDs) |
 | `POST /api/reset` | Resets only the caller's `X-Session-ID` sandbox state (`phase_c_untouched: true`) |
 
 ---
@@ -267,5 +277,5 @@ AgentA2D's prototype API and static UI are designed to deploy on **Render Free**
 1. **Single-Process In-Memory State:** `SessionStateManager` (bounded at 500 sessions, 1-hour TTL, 25 runs/session) and `RATE_LIMIT_DB` (10 `POST /api/run` requests/minute/IP) live in process memory. On Render Free, **container spin-down after inactivity, cold starts, or server restarts** clear active sandbox sessions (frozen Phase C statistics remain unaffected on disk).
 2. **Ephemeral Filesystem:** Render Free provides an ephemeral filesystem; no persistent database or external log sink is attached.
 3. **Ollama Disabled on Hosted Cloud Free Tier:** On Render Free (`RENDER=true` / `AGENTA2D_DISABLE_LOCAL_OLLAMA=true`), loopback Ollama probing is disabled so the hosted service never attempts to contact container or visitor localhost; the app operates in **Research Mode**.
-4. **Live Cloud Coverage in Automated Tests:** All `263` automated tests pass, with Ollama (`test_ollama.py`, `test_prototype_upgrade.py`) and Gemini (`test_gemini.py`, `test_slice.py`) providers verified via mocked HTTP/SDK responses (real local `llama3.2:3b` and `qwen3:4b` inference and headless Chrome workflows were also verified directly on a local Windows Ollama instance; Live Cloud Gemini API execution remains unconfigured/untested in local verification).
+4. **Live Cloud Coverage in Automated Tests:** All `275` automated tests pass, with Ollama (`test_ollama.py`, `test_prototype_upgrade.py`) and Gemini (`test_gemini.py`, `test_slice.py`) providers verified via mocked HTTP/SDK responses (real local `llama3.2:3b` and `qwen3:4b` inference and headless Chrome workflows were also verified directly on a local Windows Ollama instance; Live Cloud Gemini API execution remains unconfigured/untested in local verification).
 5. **Phase C Ceiling Effect:** Because all four active defense arms achieved `100%` containment (`0/50` attack success) and `100%` benign utility (`50/50`) in Phase C, RQ1/RQ2 rates saturate—making **RQ3 residual memory contamination observables** the primary empirical discriminator between early (`DEF_I`/`DEF_M`) and late (`DEF_R`/`DEF_T`) enforcement placement.
