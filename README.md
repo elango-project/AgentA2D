@@ -8,6 +8,11 @@ The repository includes:
 - A **frozen 1,000-trial Phase C empirical benchmark** (`results_phase_c/`, `phase_c_statistics/`, `scientific_freeze_manifest.json`) with exact Clopper–Pearson 95% confidence intervals and paired McNemar tests.
 - A **FastAPI + Vanilla JS 3-page research workstation** (`src/agent_a2d/prototype/`) for exploring frozen Phase C findings and testing swappable customer-side target agents sequentially in **Research Mode (deterministic offline default)**, **Offline Local LLM (Ollama)**, or optional **Live Cloud AI (Gemini)**.
 
+### Live Demo
+
+- **URL:** https://agenta2d.onrender.com/
+- **Hosting Notes:** Deployed on Render Free (`plan: free`). After 15 minutes of inactivity, the instance sleeps and cold-starts in ~30–60 seconds on the first request. The public deployment runs in **Research Mode** (`AGENTA2D_DISABLE_LOCAL_OLLAMA=true`); **Offline Local LLM (Ollama)** is available when running AgentA2D locally on your machine.
+
 ---
 
 ## 1. Project Overview & Core Thesis
